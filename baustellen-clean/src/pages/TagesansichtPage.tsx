@@ -2,7 +2,22 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
-import { ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, AlertTriangle, FileSpreadsheet, FileText } from 'lucide-react';
+import { downloadExcel } from '@/lib/monatsdaten';
+
+type ExportZeile = (string | number | null)[];
+// CSV für deutsches Excel: Semikolon, Dezimalkomma, UTF-8 mit BOM
+function downloadCsv(dateiname: string, rows: ExportZeile[]) {
+  const zelle = (v: string | number | null) => {
+    if (v == null) return '';
+    const t = typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+    return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const csv = '\ufeff' + rows.map(r => r.map(zelle).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = dateiname; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /**
  * Tagesansicht: Was hat eine Person (oder alle) an einem gewählten Tag gebucht?
@@ -182,6 +197,32 @@ export default function TagesansichtPage() {
     return [...map.values()];
   }, [verlaufRoh, gewaehlt, tag]);
 
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const exportMitarbeiter = (fmt: 'xlsx' | 'csv') => {
+    const rows: ExportZeile[] = [['Datum', 'Kürzel', 'Name', 'Tickets (h)', 'Baustellen (h)', 'Intern (h)', 'Gesamt (h)', 'Geplant (h)', 'Status']];
+    proPerson.forEach(p => rows.push([tag, p.kuerzel, p.name, r2(p.ticket), r2(p.baustelle), r2(p.intern), r2(p.summe), r2(p.geplant), p.status]));
+    const name = `Mitarbeiter_${tag}`;
+    fmt === 'xlsx' ? downloadExcel(`${name}.xlsx`, 'Mitarbeiter', rows) : downloadCsv(`${name}.csv`, rows);
+  };
+  const exportBuchungen = (fmt: 'xlsx' | 'csv') => {
+    const nameVon = (kz: string) => (employees as any[]).find(e => e.kuerzel === kz)?.name ?? '';
+    const rows: ExportZeile[] = [['Datum', 'Kürzel', 'Name', 'Art', 'Auftrag', 'Worum es ging', 'Tätigkeit', 'Stunden']];
+    [...sichtbar].sort((a, b) => a.kuerzel.localeCompare(b.kuerzel) || a.art.localeCompare(b.art))
+      .forEach(z => rows.push([tag, z.kuerzel, nameVon(z.kuerzel), z.art, z.titel, z.detail, z.notiz, z.art === 'Abwesend' ? null : r2(z.stunden)]));
+    const name = `Buchungen_${tag}${gewaehlt ? `_${gewaehlt.kuerzel}` : ''}`;
+    fmt === 'xlsx' ? downloadExcel(`${name}.xlsx`, 'Buchungen', rows) : downloadCsv(`${name}.csv`, rows);
+  };
+  const ExportKnoepfe = ({ onExport, aus }: { onExport: (f: 'xlsx' | 'csv') => void; aus: boolean }) => (
+    <div style={{ display: 'flex', gap: 6 }}>
+      <button disabled={aus} onClick={() => onExport('xlsx')} title="Als Excel-Datei herunterladen"
+        style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 8, border: '1px solid #bbf7d0', background: '#f0fdf4', color: '#15803d', fontSize: 12, fontWeight: 600, cursor: aus ? 'default' : 'pointer', opacity: aus ? 0.5 : 1 }}>
+        <FileSpreadsheet size={14} /> Excel</button>
+      <button disabled={aus} onClick={() => onExport('csv')} title="Als CSV-Datei herunterladen (Semikolon, für Excel)"
+        style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#f8fafc', color: '#475569', fontSize: 12, fontWeight: 600, cursor: aus ? 'default' : 'pointer', opacity: aus ? 0.5 : 1 }}>
+        <FileText size={14} /> CSV</button>
+    </div>
+  );
+
   const tagLabel = parse(tag).toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
   const card: React.CSSProperties = { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: 18 };
   const th: React.CSSProperties = { textAlign: 'left', fontSize: 11, color: '#64748b', fontWeight: 600, padding: '6px 8px', borderBottom: '1px solid #e2e8f0', whiteSpace: 'nowrap' };
@@ -247,7 +288,10 @@ export default function TagesansichtPage() {
 
       {/* Alle Mitarbeiter */}
       <div style={card}>
-        <h3 style={{ margin: 0, fontSize: 15 }}>Alle Mitarbeiter an diesem Tag</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h3 style={{ margin: 0, fontSize: 15 }}>Alle Mitarbeiter an diesem Tag</h3>
+          <ExportKnoepfe onExport={exportMitarbeiter} aus={proPerson.length === 0} />
+        </div>
         <p style={{ fontSize: 12, color: '#64748b', margin: '2px 0 8px' }}>Ein Klick auf eine Zeile zeigt die Buchungen dieser Person.</p>
         {proPerson.length === 0 ? <div style={{ color: '#94a3b8', padding: '8px 0' }}>Keine Buchungen, Pläne oder Abwesenheiten an diesem Tag.</div> : (
           <div style={{ overflowX: 'auto', maxHeight: 360 }}>
@@ -290,7 +334,10 @@ export default function TagesansichtPage() {
 
       {/* Einzelne Buchungen */}
       <div style={card}>
-        <h3 style={{ margin: 0, fontSize: 15 }}>Buchungen und Pläne des Tages</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h3 style={{ margin: 0, fontSize: 15 }}>Buchungen und Pläne des Tages</h3>
+          <ExportKnoepfe onExport={exportBuchungen} aus={sichtbar.length === 0} />
+        </div>
         <p style={{ fontSize: 12, color: '#64748b', margin: '2px 0 8px' }}>Ticket-Stunden mit Auftrag und Erledigungsbemerkung, Baustellen- und interne Stunden mit der erfassten Tätigkeit. Graue Zeilen sind geplant, nicht gebucht.</p>
         {!isLoading && sichtbar.length === 0 ? <div style={{ color: '#94a3b8', padding: '8px 0' }}>Für diesen Tag gibt es in dieser Auswahl keine Buchungen.</div> : (
           <div style={{ overflowX: 'auto', maxHeight: 520 }}>
