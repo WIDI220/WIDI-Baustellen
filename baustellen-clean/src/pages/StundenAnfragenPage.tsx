@@ -3,7 +3,6 @@
 // Zeigt alle Anfragen aus der Handwerker-App.
 // NUR LESEN aus App-Supabase + SCHREIBEN in Controlling nach Bestätigung.
 // Bestehende Controlling-Tabellen werden NIE direkt beschrieben ohne Modal.
-// Ausnahme: Rufbereitschaft, Osmoseanlage, Medizintechnik, SiBe verbucht der DB-Trigger hw_direkt_verbuchen.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useCallback } from 'react';
@@ -103,8 +102,7 @@ function VerbuchenModal({ anfrage, baustellenName, onConfirm, onCancel, loading,
           {anfrage.beschreibung && <div style={{ fontSize: 13, color: '#64748b', marginTop: 4, fontStyle: 'italic' }}>{anfrage.beschreibung}</div>}
           <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #e2e8f0', fontSize: 12, color: '#94a3b8' }}>
             {anfrage.typ === 'baustelle' && '→ Schreibt in: bs_stundeneintraege' + ((anfrage.foto_vorher || anfrage.foto_nachher || (anfrage.fotos && anfrage.fotos.length > 0)) ? ` + bs_fotos (${(anfrage.fotos?.length ?? 0) + (anfrage.foto_vorher ? 1 : 0) + (anfrage.foto_nachher ? 1 : 0)} Foto(s))` : '')}
-            {anfrage.typ === 'dguv' && '→ Schreibt in: interne_stunden'}
-            {anfrage.typ === 'sonstiges' && '→ Schreibt in: interne_stunden'}
+            {anfrage.typ !== 'baustelle' && anfrage.typ !== 'ticket' && '→ Schreibt in: interne_stunden'}
             {anfrage.typ === 'ticket' && '→ Schreibt in: interne_stunden (Ticket-Referenz in Beschreibung)'}
           </div>
         </div>
@@ -352,8 +350,8 @@ export default function StundenAnfragenPage() {
           }
         }
       } else {
-        // Ticket / DGUV / Sonstiges → interne_stunden
-        const prefix = a.typ === 'ticket' ? 'Ticket' : a.typ === 'dguv' ? 'DGUV' : 'Sonstiges';
+        // Alle übrigen Typen → interne_stunden
+        const prefix = a.typ === 'baustelle' ? 'Sonstiges' : TYP_CFG[a.typ]?.label ?? 'Sonstiges';
         const { error: e4 } = await supabase.from('interne_stunden').insert({
           employee_id: a.controlling_employee_id,
           datum: a.datum,
