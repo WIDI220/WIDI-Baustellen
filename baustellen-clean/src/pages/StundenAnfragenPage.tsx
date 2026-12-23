@@ -3,6 +3,7 @@
 // Zeigt alle Anfragen aus der Handwerker-App.
 // NUR LESEN aus App-Supabase + SCHREIBEN in Controlling nach Bestätigung.
 // Bestehende Controlling-Tabellen werden NIE direkt beschrieben ohne Modal.
+// Ausnahme: Rufbereitschaft, Osmoseanlage, Medizintechnik, SiBe verbucht der DB-Trigger hw_direkt_verbuchen.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useCallback } from 'react';
@@ -10,7 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { ArrowLeft, CheckCircle, XCircle, Clock, HardHat, Ticket, Shield, Package, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, CheckCircle, XCircle, Clock, HardHat, Ticket, Shield, Package, Phone, Droplets, Stethoscope, Lightbulb, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
 
 // ── Handwerker-App Supabase (NUR für Anfragen lesen + Status schreiben) ──────
 const APP_URL = 'https://uclsqnpqvphdbeutzzuu.supabase.co';
@@ -43,7 +44,7 @@ interface Anfrage {
   mitarbeiter_name: string;
   controlling_baustelle_id: string | null;
   datum: string;
-  typ: 'baustelle' | 'ticket' | 'dguv' | 'sonstiges';
+  typ: 'baustelle' | 'ticket' | 'dguv' | 'sonstiges' | 'rufbereitschaft' | 'osmose' | 'medizintechnik' | 'sibe';
   beschreibung: string | null;
   stunden: number;
   material: string | null;
@@ -62,6 +63,10 @@ const TYP_CFG = {
   ticket:    { label: 'Ticket',     icon: Ticket,   color: '#10b981', bg: 'rgba(16,185,129,0.1)'  },
   dguv:      { label: 'DGUV',       icon: Shield,   color: '#f59e0b', bg: 'rgba(245,158,11,0.1)'  },
   sonstiges: { label: 'Sonstiges',  icon: Package,  color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)'  },
+  rufbereitschaft: { label: 'Rufbereitschaft', icon: Phone,       color: '#ef4444', bg: 'rgba(239,68,68,0.1)'  },
+  osmose:          { label: 'Osmoseanlage',    icon: Droplets,    color: '#3b82f6', bg: 'rgba(59,130,246,0.1)' },
+  medizintechnik:  { label: 'Medizintechnik',  icon: Stethoscope, color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)' },
+  sibe:            { label: 'SiBe',            icon: Lightbulb,   color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
 };
 
 const STATUS_CFG = {
