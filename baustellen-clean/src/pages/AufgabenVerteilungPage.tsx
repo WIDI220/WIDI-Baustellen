@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { getLocalSession } from '@/pages/AuthPage';
 import { feiertageNRW } from '@/lib/zeiterfassung';
 import { TAETIGKEITEN } from '@/lib/taetigkeiten';
 import { toast } from 'sonner';
@@ -9,24 +10,24 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Plus, Trash2, BellOff } from 'luc
 
 type Status = 'offen' | 'gesehen' | 'in_arbeit' | 'problem' | 'erledigt';
 interface Rueckmeldung { id: string; datum: string; status: Status; text: string | null; fotos: { url: string; label: string }[]; erstellt_am: string; }
-interface Zuweisung { id: string; employee_id: string; status: Status; gesehen_am: string | null; erledigt_am: string | null; aufgaben_rueckmeldungen: Rueckmeldung[]; }
-interface Aufgabe { id: string; titel: string; beschreibung: string | null; typ: string | null; ab_datum: string; faellig_am: string | null; erstellt_am: string; baustellen: { name: string } | null; aufgaben_zuweisungen: Zuweisung[]; }
+export interface Zuweisung { id: string; employee_id: string; status: Status; gesehen_am: string | null; erledigt_am: string | null; aufgaben_rueckmeldungen: Rueckmeldung[]; }
+export interface Aufgabe { id: string; titel: string; beschreibung: string | null; typ: string | null; ab_datum: string; faellig_am: string | null; erstellt_am: string; baustellen: { name: string } | null; aufgaben_zuweisungen: Zuweisung[]; }
 interface TagZeile { zuweisung_id: string; employee_id: string; abwesend: boolean; gemeldet: boolean; }
 
-const STATUS: Record<Status, { label: string; farbe: string; bg: string }> = {
+export const STATUS: Record<Status, { label: string; farbe: string; bg: string }> = {
   offen:     { label: 'Nicht gesehen', farbe: '#475569', bg: '#f1f5f9' },
   gesehen:   { label: 'Gesehen',       farbe: '#1d4ed8', bg: '#eff6ff' },
   in_arbeit: { label: 'In Arbeit',     farbe: '#b45309', bg: '#fffbeb' },
   problem:   { label: 'Problem',       farbe: '#b91c1c', bg: '#fef2f2' },
   erledigt:  { label: 'Erledigt',      farbe: '#047857', bg: '#ecfdf5' },
 };
-const TYPEN: Record<string, string> = {
+export const TYPEN: Record<string, string> = {
   baustelle: 'Baustelle', tickets: 'Tickets', dguv: 'DGUV',
   ...Object.fromEntries(Object.entries(TAETIGKEITEN).map(([k, t]) => [k, t.label])),
 };
-const iso = (d: Date) => d.toLocaleDateString('sv-SE');
+export const iso = (d: Date) => d.toLocaleDateString('sv-SE');
 const alsDatum = (s: string) => new Date(s + 'T12:00');
-const kurz = (s: string) => alsDatum(s).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+export const kurz = (s: string) => alsDatum(s).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
 const uhrzeit = (s: string) => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
 const feld: React.CSSProperties = { width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, background: '#fff', color: '#0f172a', fontFamily: 'inherit' };
@@ -34,11 +35,11 @@ const karte: React.CSSProperties = { background: '#fff', border: '1px solid #e2e
 const knopf: React.CSSProperties = { padding: '10px 16px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
 const knopfHaupt: React.CSSProperties = { ...knopf, background: '#be185d', borderColor: '#be185d', color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6 };
 
-function Marke({ label, farbe, bg }: { label: string; farbe: string; bg: string }) {
+export function Marke({ label, farbe, bg }: { label: string; farbe: string; bg: string }) {
   return <span style={{ fontSize: 12, fontWeight: 700, color: farbe, background: bg, padding: '3px 9px', borderRadius: 6, whiteSpace: 'nowrap' }}>{label}</span>;
 }
 
-function Meldung({ r, mitDatum }: { r: Rueckmeldung; mitDatum?: boolean }) {
+export function Meldung({ r, mitDatum }: { r: Rueckmeldung; mitDatum?: boolean }) {
   return (
     <div style={{ marginTop: 8, fontSize: 14, color: '#334155' }}>
       <span style={{ color: '#64748b', fontSize: 13 }}>{mitDatum && `${kurz(r.datum)}, `}{uhrzeit(r.erstellt_am)} Uhr · </span>
@@ -52,6 +53,19 @@ function Meldung({ r, mitDatum }: { r: Rueckmeldung; mitDatum?: boolean }) {
     </div>
   );
 }
+
+// Aufgaben vergibt nur Pascal; dieselbe Regel steht in der Datenbank (ist_aufgaben_chef)
+export const istAufgabenChef = () => getLocalSession()?.email?.toLowerCase() === 'p.paredis@widi-hellersen.de';
+
+export const useAufgaben = () => useQuery({
+  queryKey: ['aufgaben'], enabled: istAufgabenChef(), refetchInterval: 60000,
+  queryFn: async () => {
+    const { data, error } = await supabase.from('aufgaben')
+      .select('*, baustellen(name), aufgaben_zuweisungen(*, aufgaben_rueckmeldungen(*))').order('erstellt_am', { ascending: false });
+    if (error) throw error;
+    return data as Aufgabe[];
+  },
+});
 
 interface Mitarbeiter { id: string; name: string; hatPush: boolean }
 
@@ -152,15 +166,7 @@ export default function AufgabenVerteilungPage() {
   const [formOffen, setFormOffen] = useState(false);
   const [mitErledigten, setMitErledigten] = useState(false);
 
-  const { data: aufgaben = [], isLoading, error } = useQuery({
-    queryKey: ['aufgaben'], refetchInterval: 60000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('aufgaben')
-        .select('*, baustellen(name), aufgaben_zuweisungen(*, aufgaben_rueckmeldungen(*))').order('erstellt_am', { ascending: false });
-      if (error) throw error;
-      return data as Aufgabe[];
-    },
-  });
+  const { data: aufgaben = [], isLoading, error } = useAufgaben();
   const { data: tagZeilen = [] } = useQuery({
     queryKey: ['aufgaben-tag', tag], refetchInterval: 60000,
     queryFn: async () => {

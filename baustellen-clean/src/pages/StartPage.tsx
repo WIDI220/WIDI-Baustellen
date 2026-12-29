@@ -4,6 +4,7 @@ import { getLocalSession, clearLocalSession } from '@/pages/AuthPage';
 import { LogOut, ArrowRight, TrendingUp, HardHat, Ticket, CheckCircle, AlertCircle, Shield, CalendarDays, Clock, X, Database, Building2, ClipboardList } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { istAufgabenChef } from '@/pages/AufgabenVerteilungPage';
 
 // ── Handwerker-App: offene Anfragen zählen (nur lesend) ─────────────────────
 const APP_URL = 'https://uclsqnpqvphdbeutzzuu.supabase.co';
@@ -79,9 +80,7 @@ export default function StartPage() {
   const [modalGeschlossen, setModalGeschlossen] = useState(false);
   const zeigeModal = offeneAnfragenCount > 0 && !modalGeschlossen;
 
-  // Aufgaben vergibt nur Pascal; dieselbe Regel steht in der Datenbank (ist_aufgaben_chef)
-  const istAufgabenChef = user?.email?.toLowerCase() === 'p.paredis@widi-hellersen.de';
-  const { data: offeneAufgaben = 0 } = useQuery({ queryKey: ['start-aufgaben'], enabled: istAufgabenChef, queryFn: async () => { const { count } = await supabase.from('aufgaben_zuweisungen').select('id', { count: 'exact', head: true }).neq('status', 'erledigt'); return count ?? 0; } });
+  const { data: offeneAufgaben = 0 } = useQuery({ queryKey: ['start-aufgaben'], enabled: istAufgabenChef(), queryFn: async () => { const { count } = await supabase.from('aufgaben_zuweisungen').select('id', { count: 'exact', head: true }).neq('status', 'erledigt'); return count ?? 0; } });
 
   const BEREICHE = [
     { gruppe: 'tag', path: '/baustellen/dashboard', color: '#2563eb', colorRgb: '37,99,235', icon: HardHat, titel: 'Baustellen', sub: 'Controlling & Management', stat: b.filter(x => x.status !== 'abgerechnet').length, statLabel: 'aktive Projekte', punkte: ['Budget & Kosten', 'Zeiterfassung', 'Aufträge importieren', 'Eskalationen'] },
@@ -89,7 +88,7 @@ export default function StartPage() {
     { gruppe: 'ctl', path: '/auswertung', color: '#8b5cf6', colorRgb: '139,92,246', icon: TrendingUp, titel: 'MA-Auswertung', sub: 'Stunden, Kosten, Monatsabschluss', stat: (employees as any[]).length, statLabel: 'Mitarbeiter', punkte: ['Stunden & Kosten', 'Einzelperson', 'Monatsabschluss'] },
     { gruppe: 'tag', path: '/dguv', color: '#f59e0b', colorRgb: '245,158,11', icon: Shield, titel: 'DGUV Prüfung', sub: 'Geräteprüfung & Roadmap', stat: 23352, statLabel: 'Prüflinge gesamt', punkte: ['Rohdaten verarbeiten', 'Roadmap 2025/2026', 'Prüfer-Auswertung', 'Neue Prüflinge'] },
     { gruppe: 'tag', path: '/planung', color: '#6366f1', colorRgb: '99,102,241', icon: CalendarDays, titel: 'Wochenplanung', sub: `KW ${kw} · Personalplanung`, stat: wpMaCount, statLabel: 'MA eingeplant', punkte: ['Baustellen planen', 'Tickets & DGUV', 'Begehungen', 'Interne Stunden'] },
-    ...(istAufgabenChef ? [{ gruppe: 'tag', path: '/aufgaben', color: '#be185d', colorRgb: '190,24,93', icon: ClipboardList, titel: 'Aufgaben', sub: 'Verteilen & Rückmeldungen', stat: offeneAufgaben, statLabel: 'offen', punkte: ['Aufgaben vergeben', 'Tägliche Rückmeldungen', 'Push aufs Tablet'] }] : []),
+    ...(istAufgabenChef() ? [{ gruppe: 'tag', path: '/aufgaben', color: '#be185d', colorRgb: '190,24,93', icon: ClipboardList, titel: 'Aufgaben', sub: 'Verteilen & Rückmeldungen', stat: offeneAufgaben, statLabel: 'offen', punkte: ['Aufgaben vergeben', 'Tägliche Rückmeldungen', 'Push aufs Tablet'] }] : []),
     { gruppe: 'ctl', path: '/monatsdaten', color: '#0d9488', colorRgb: '13,148,136', icon: Database, titel: 'Monatsdaten', sub: `Uploads · ${vm.toLocaleString('de-DE', { month: 'long' })}`, stat: mdVormonat as number, statLabel: 'MA-Daten erfasst', punkte: ['Überstunden & Zulagen', 'Sammelrechnung (PDF)', 'AG-Listen', 'Sätze & Auswertung'] },
     { gruppe: 'ctl', path: '/kunden', color: '#0369a1', colorRgb: '3,105,161', icon: Building2, titel: 'Kunden & Konditionen', sub: 'Sätze, Aufschläge, Zuschläge', stat: kundenAnzahl as number, statLabel: 'Kunden', punkte: ['Stundensatz je Kunde', 'Material-Aufschlag & Anfahrt', 'Sonntag/Feiertag/Nacht/Notdienst', 'Ausnahmen je MA'] },
   ];
