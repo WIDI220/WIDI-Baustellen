@@ -38,6 +38,7 @@ import AuftragImportPage from '@/pages/AuftragImportPage';
 import MitarbeiterPage from '@/pages/MitarbeiterPage';
 import ArchivPage from '@/pages/ArchivPage';
 import WochenplanungPage from '@/pages/WochenplanungPage';
+import AufgabenVerteilungPage from '@/pages/AufgabenVerteilungPage';
 
 // Tickets
 import TicketsDashboard from '@/pages/TicketsDashboard';
@@ -130,6 +131,7 @@ function AppRoutes() {
       <Route path="/admin/log" element={<AdminLogPage />} />
       <Route path="/admin" element={<AdminPage />} />
       <Route path="/planung" element={<WochenplanungPage />} />
+      <Route path="/aufgaben" element={<AufgabenVerteilungPage />} />
       <Route path="/monatsdaten" element={<MonatsdatenPage />} />
       <Route path="/kunden" element={<KundenPage />} />
 
