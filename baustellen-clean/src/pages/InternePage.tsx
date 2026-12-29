@@ -4,7 +4,15 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMonth } from '@/contexts/MonthContext';
 import { toast } from 'sonner';
 import { Plus, Trash2, Clock, User, FileText, ChevronLeft, ChevronRight, FileSpreadsheet } from 'lucide-react';
-import { exportInterneStundenExcel } from '@/lib/interne-stunden-excel';
+import { exportInterneStundenExcel, teileBeschreibung } from '@/lib/interne-stunden-excel';
+import { TAETIGKEITEN, farbeZuTaetigkeit } from '@/lib/taetigkeiten';
+
+const AUSWAHL = [...Object.values(TAETIGKEITEN).map(t => t.label), 'Tickets', 'DGUV', 'Sonstiges'];
+
+function TaetigkeitBadge({ label }: { label: string }) {
+  const farbe = farbeZuTaetigkeit(label);
+  return <span style={{ fontSize: 11, fontWeight: 700, color: farbe, background: farbe + '18', padding: '3px 8px', borderRadius: 6 }}>{label}</span>;
+}
 
 function fmt025(n: number) {
   const r = Math.round(n * 4) / 4;
@@ -22,7 +30,7 @@ export default function InternePage() {
   const qc = useQueryClient();
   const [year, month] = activeMonth.split('-').map(Number);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ employee_id: '', datum: '', stunden: '', beschreibung: '' });
+  const [form, setForm] = useState({ employee_id: '', datum: '', stunden: '', taetigkeit: '', beschreibung: '' });
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const from = `${activeMonth}-01`;
@@ -61,20 +69,20 @@ export default function InternePage() {
 
   const addMutation = useMutation({
     mutationFn: async () => {
-      if (!form.employee_id || !form.datum || !form.stunden) throw new Error('Alle Felder ausfüllen');
+      if (!form.employee_id || !form.datum || !form.stunden || !form.taetigkeit) throw new Error('Alle Felder ausfüllen');
       const std = Math.round(parseFloat(form.stunden.replace(',', '.')) * 4) / 4;
       if (isNaN(std) || std <= 0) throw new Error('Ungültige Stunden');
       const { error } = await supabase.from('interne_stunden').insert({
         employee_id: form.employee_id,
         datum: form.datum,
         stunden: std,
-        beschreibung: form.beschreibung || null,
+        beschreibung: `${form.taetigkeit} – ${form.beschreibung.trim()}`,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success('Eintrag gespeichert');
-      setForm({ employee_id: '', datum: '', stunden: '', beschreibung: '' });
+      setForm({ employee_id: '', datum: '', stunden: '', taetigkeit: '', beschreibung: '' });
       setShowForm(false);
       qc.invalidateQueries({ queryKey: ['interne-stunden'] });
       qc.invalidateQueries({ queryKey: ['interne-stunden-ma'] });
@@ -106,10 +114,20 @@ export default function InternePage() {
     return Object.values(map).sort((a, b) => b.stunden - a.stunden);
   }, [eintraege]);
 
+  // Summen pro Tätigkeit
+  const perTaetigkeit = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const e of eintraege as any[]) {
+      const k = teileBeschreibung(e.beschreibung).kategorie;
+      map[k] = (map[k] ?? 0) + Number(e.stunden ?? 0);
+    }
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, [eintraege]);
+
   const totalH = (eintraege as any[]).reduce((s, e) => s + Number(e.stunden ?? 0), 0);
 
   return (
-    <div style={{ fontFamily: "'Inter', system-ui, sans-serif", maxWidth: 900 }}>
+    <div style={{ fontFamily: "'Inter', system-ui, sans-serif", maxWidth: 1100 }}>
 
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
@@ -203,6 +221,18 @@ export default function InternePage() {
               />
             </div>
           </div>
+          <div style={{ marginBottom: 10 }}>
+            <label htmlFor="taetigkeit" style={{ fontSize: 11, color: '#64748b', fontWeight: 600, display: 'block', marginBottom: 4 }}>Tätigkeit</label>
+            <select
+              id="taetigkeit"
+              value={form.taetigkeit}
+              onChange={e => setForm(f => ({ ...f, taetigkeit: e.target.value }))}
+              style={{ width: '100%', padding: '8px 10px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: 13, background: '#f8fafc' }}
+            >
+              <option value="">Tätigkeit wählen...</option>
+              {AUSWAHL.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
           <div style={{ marginBottom: 12 }}>
             <label style={{ fontSize: 11, color: '#64748b', fontWeight: 600, display: 'block', marginBottom: 4 }}>Beschreibung (optional)</label>
             <input
@@ -243,13 +273,22 @@ export default function InternePage() {
               </div>
             ))}
           </div>
+          <h3 style={{ fontSize: 13, fontWeight: 700, color: '#64748b', margin: '16px 0 12px', textTransform: 'uppercase', letterSpacing: '.06em' }}>Nach Tätigkeit</h3>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {perTaetigkeit.map(([label, std]) => (
+              <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <TaetigkeitBadge label={label} />
+                <span style={{ fontSize: 12, color: '#475569' }}>{fmt025(std)}h</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
       {/* Eintrags-Liste */}
       <div style={{ background: '#fff', border: '1px solid #f1f5f9', borderRadius: 14, overflow: 'hidden' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr 80px 1fr 44px', gap: 0, padding: '9px 16px', background: '#f8fafc', borderBottom: '1px solid #f1f5f9', fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.07em' }}>
-          <div>Datum</div><div>Mitarbeiter</div><div>Stunden</div><div>Beschreibung</div><div></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr 70px 170px 1.4fr 44px', gap: 0, padding: '9px 16px', background: '#f8fafc', borderBottom: '1px solid #f1f5f9', fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.07em' }}>
+          <div>Datum</div><div>Mitarbeiter</div><div>Stunden</div><div>Tätigkeit</div><div>Beschreibung</div><div></div>
         </div>
 
         {isLoading ? (
@@ -260,7 +299,7 @@ export default function InternePage() {
           </div>
         ) : (
           (eintraege as any[]).map((e: any, i: number) => (
-            <div key={e.id} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 80px 1fr 44px', alignItems: 'center', gap: 0, padding: '10px 16px', borderBottom: i < (eintraege as any[]).length - 1 ? '1px solid #f8fafc' : 'none', background: deleting === e.id ? '#fef2f2' : '#fff' }}>
+            <div key={e.id} style={{ display: 'grid', gridTemplateColumns: '100px 1fr 70px 170px 1.4fr 44px', alignItems: 'center', gap: 0, padding: '10px 16px', borderBottom: i < (eintraege as any[]).length - 1 ? '1px solid #f8fafc' : 'none', background: deleting === e.id ? '#fef2f2' : '#fff' }}>
               <div style={{ fontSize: 12, color: '#374151' }}>{fmtDate(e.datum)}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <div style={{ width: 26, height: 26, borderRadius: 7, background: '#f5f3ff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, color: '#7c3aed', flexShrink: 0 }}>
@@ -269,7 +308,8 @@ export default function InternePage() {
                 <span style={{ fontSize: 13, color: '#0f172a', fontWeight: 500 }}>{e.employees?.name ?? '?'}</span>
               </div>
               <div style={{ fontSize: 13, fontWeight: 700, color: '#8b5cf6' }}>{fmt025(Number(e.stunden))}h</div>
-              <div style={{ fontSize: 12, color: '#64748b' }}>{e.beschreibung ?? '–'}</div>
+              <div><TaetigkeitBadge label={teileBeschreibung(e.beschreibung).kategorie} /></div>
+              <div style={{ fontSize: 12, color: '#64748b' }}>{teileBeschreibung(e.beschreibung).text || '–'}</div>
               <div>
                 {deleting === e.id ? (
                   <div style={{ display: 'flex', gap: 4 }}>

@@ -5,8 +5,9 @@ import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { feiertageNRW } from '@/lib/zeiterfassung';
+import { TAETIGKEITEN, type Taetigkeit } from '@/lib/taetigkeiten';
 
-type Typ = 'baustelle' | 'extern' | 'tickets' | 'intern' | 'dguv' | 'begehung' | 'urlaub' | 'krank';
+type Typ = 'baustelle' | 'extern' | 'tickets' | 'intern' | 'dguv' | 'begehung' | 'urlaub' | 'krank' | 'feiertag' | Taetigkeit;
 
 interface PoolItem {
   id: string;
@@ -26,7 +27,11 @@ interface PlanBlock {
   bezeichnung: string;
   stunden: number;
   bs_eintrag_id?: string;
+  intern_eintrag_id?: string;
+  interne_stunden?: { beschreibung: string | null } | null;
 }
+
+const taetigkeiten = Object.entries(TAETIGKEITEN) as [Taetigkeit, { label: string; farbe: string }][];
 
 const TYP_FARBE: Record<Typ, string> = {
   baustelle: '#2563eb',
@@ -37,6 +42,8 @@ const TYP_FARBE: Record<Typ, string> = {
   begehung:  '#f59e0b',
   urlaub:    '#16a34a',
   krank:     '#dc2626',
+  feiertag:  '#4338ca',
+  ...(Object.fromEntries(taetigkeiten.map(([k, t]) => [k, t.farbe])) as Record<Taetigkeit, string>),
 };
 const TYP_LABEL: Record<Typ, string> = {
   baustelle: 'Baustelle',
@@ -47,6 +54,8 @@ const TYP_LABEL: Record<Typ, string> = {
   begehung:  'Begehung',
   urlaub:    'Urlaub',
   krank:     'Krank',
+  feiertag:  'Feiertag',
+  ...(Object.fromEntries(taetigkeiten.map(([k, t]) => [k, t.label])) as Record<Taetigkeit, string>),
 };
 
 // Feste Breiten — ändern sich NIE
@@ -194,6 +203,7 @@ export default function WochenplanungPage() {
   const today = toISO(new Date());
   const von   = toISO(days[0]);
   const bis   = toISO(days[6]);
+  const feiertage = { ...feiertageNRW(days[0].getFullYear()), ...feiertageNRW(days[6].getFullYear()) };
 
   const { data: employees = [] } = useQuery({
     queryKey: ['wp-employees'],
@@ -205,7 +215,7 @@ export default function WochenplanungPage() {
   });
   const { data: planBlocks = [], refetch: refetchBlocks } = useQuery({
     queryKey: ['wp-blocks', weekOffset],
-    queryFn: async () => { const { data } = await supabase.from('wochenplanung').select('*').gte('datum', von).lte('datum', bis); return (data ?? []) as PlanBlock[]; },
+    queryFn: async () => { const { data } = await supabase.from('wochenplanung').select('*, interne_stunden(beschreibung)').gte('datum', von).lte('datum', bis); return (data ?? []) as PlanBlock[]; },
   });
 
   // Pool
@@ -218,10 +228,12 @@ export default function WochenplanungPage() {
       { id: 'intern',   label: 'Interne Stunden', typ: 'intern',   farbe: '#8b5cf6' },
       { id: 'dguv',     label: 'DGUV-Messungen',  typ: 'dguv',     farbe: '#0891b2' },
       { id: 'begehung', label: 'Begehung',         typ: 'begehung', farbe: '#f59e0b' },
+      ...taetigkeiten.map(([k, t]) => ({ id: k, label: t.label, typ: k, farbe: t.farbe })),
     ] as PoolItem[] },
     { section: 'Abwesenheit', items: [
       { id: 'urlaub', label: 'Urlaub', sub: 'erscheint auch im MA-Kalender', typ: 'urlaub', farbe: '#16a34a' },
       { id: 'krank',  label: 'Krank',  sub: 'erscheint auch im MA-Kalender', typ: 'krank',  farbe: '#dc2626' },
+      { id: 'feiertag', label: 'Feiertag', sub: 'gesetzliche Feiertage NRW', typ: 'feiertag', farbe: '#4338ca' },
     ] as PoolItem[] },
   ];
 
@@ -231,22 +243,37 @@ export default function WochenplanungPage() {
     setDragging(null); setDragOver(null);
 
     const abw = item.typ === 'urlaub' || item.typ === 'krank';
+    const istFeiertag = item.typ === 'feiertag';
     let stunden = 8;
-    if (abw) {
+    let bezeichnung = item.label;
+    if (abw || istFeiertag) {
       // Abwesenheit = Soll-Arbeitszeit des Tages (Mo–Do / Fr laut Arbeitszeitmodell)
       const e = (employees as any[]).find(x => x.id === maId);
       const wd = new Date(datum + 'T12:00:00').getDay();
-      if (wd === 0 || wd === 6) { toast.error('Urlaub/Krank nur an Arbeitstagen'); return; }
+      if (wd === 0 || wd === 6) { toast.error('Urlaub, Krank und Feiertag nur von Montag bis Freitag'); return; }
       const ft = feiertageNRW(Number(datum.slice(0, 4)))[datum];
-      if (ft) { toast.error(`${ft} ist ein Feiertag – kein Urlaub/Krank nötig`); return; }
+      if (istFeiertag) {
+        if (!ft) { toast.error('An diesem Tag ist kein gesetzlicher Feiertag in NRW'); return; }
+        bezeichnung = ft;
+      } else if (ft) { toast.error(`${ft} ist ein Feiertag – kein Urlaub/Krank nötig`); return; }
       stunden = Number(wd === 5 ? (e?.soll_fr ?? 7) : (e?.soll_mo_do ?? 8));
+    }
+    let internId: string | null = null;
+    if (item.typ in TAETIGKEITEN) {
+      const { data: ie, error: ieErr } = await supabase.from('interne_stunden').insert({
+        employee_id: maId, datum, stunden, beschreibung: `${item.label} – [Planung]`,
+      }).select('id').single();
+      if (ieErr) { toast.error('Fehler beim Speichern'); return; }
+      internId = ie.id;
     }
     const { data: wp, error } = await supabase.from('wochenplanung').insert({
       mitarbeiter_id: maId, datum, typ: item.typ,
       baustelle_id: item.baustelle_id ?? null,
-      bezeichnung: item.label, stunden,
+      bezeichnung, stunden, intern_eintrag_id: internId,
     }).select().single();
-    if (error) { toast.error('Fehler beim Speichern'); return; }
+    if (error) {
+      if (internId) await supabase.from('interne_stunden').delete().eq('id', internId);
+      toast.error('Fehler beim Speichern'); return; }
 
     if ((item.typ === 'baustelle' || item.typ === 'extern') && item.baustelle_id) {
       const { data: bse } = await supabase.from('bs_stundeneintraege').insert({
@@ -262,11 +289,15 @@ export default function WochenplanungPage() {
     const h = roundH(Math.max(MIN_H, Math.min(MAX_H, newH)));
     await supabase.from('wochenplanung').update({ stunden: h }).eq('id', block.id);
     if (block.bs_eintrag_id) await supabase.from('bs_stundeneintraege').update({ stunden: h }).eq('id', block.bs_eintrag_id);
+    if (block.intern_eintrag_id) await supabase.from('interne_stunden').update({ stunden: h }).eq('id', block.intern_eintrag_id);
     refetchBlocks();
   }, [refetchBlocks]);
 
   const deleteBlock = useCallback(async (block: PlanBlock) => {
+    const freigegeben = block.interne_stunden && !block.interne_stunden.beschreibung?.endsWith('[Planung]');
+    if (freigegeben && !window.confirm(`„${block.bezeichnung}“ (${block.stunden} h) ist schon freigegeben und verbucht. Buchung wirklich löschen?`)) return;
     await supabase.from('wochenplanung').delete().eq('id', block.id);
+    if (block.intern_eintrag_id) await supabase.from('interne_stunden').delete().eq('id', block.intern_eintrag_id);
     if (block.bs_eintrag_id) await supabase.from('bs_stundeneintraege').delete().eq('id', block.bs_eintrag_id);
     toast.success('Eintrag gelöscht');
     refetchBlocks();
@@ -355,9 +386,10 @@ export default function WochenplanungPage() {
                   const iso = toISO(d);
                   const isToday = iso === today;
                   return (
-                    <th key={i} style={{ minWidth: 100, padding: '10px 6px', textAlign: 'center', background: isToday ? 'rgba(99,102,241,0.06)' : '#fff', borderRight: '1px solid #e2e8f0' }}>
+                    <th key={i} style={{ minWidth: 100, padding: '10px 6px', textAlign: 'center', background: feiertage[iso] ? '#e0e7ff' : isToday ? 'rgba(99,102,241,0.06)' : '#fff', borderRight: '1px solid #e2e8f0' }}>
                       <div style={{ fontSize: 11, fontWeight: isToday ? 800 : 600, color: isToday ? '#6366f1' : '#64748b' }}>{DAYS_KURZ[i]}</div>
                       <div style={{ fontSize: 12, fontWeight: isToday ? 800 : 500, color: isToday ? '#6366f1' : '#0f172a' }}>{fmtDate(d)}</div>
+                      {feiertage[iso] && <div style={{ fontSize: 10, fontWeight: 700, color: '#4338ca' }}>{feiertage[iso]}</div>}
                       {isToday && <div style={{ width: 5, height: 5, borderRadius: '50%', background: '#6366f1', margin: '2px auto 0' }} />}
                     </th>
                   );
@@ -409,7 +441,7 @@ export default function WochenplanungPage() {
                             padding: '4px', verticalAlign: 'top',
                             borderRight: '1px solid #e2e8f0',
                             minHeight: 40,
-                            background: isDragOver ? 'rgba(99,102,241,0.08)' : isToday ? 'rgba(99,102,241,0.02)' : 'transparent',
+                            background: isDragOver ? 'rgba(99,102,241,0.08)' : feiertage[iso] ? '#eef2ff' : isToday ? 'rgba(99,102,241,0.02)' : 'transparent',
                             outline: isDragOver ? '2px dashed #6366f1' : 'none',
                             outlineOffset: -2,
                             cursor: dragging ? 'copy' : 'default',
