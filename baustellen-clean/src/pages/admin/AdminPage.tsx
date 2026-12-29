@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import {
-  Users, Shield, Activity, Plus, Edit2, Trash2, Eye, EyeOff,
+  Users, Shield, Activity, Plus, Edit2, Trash2,
   Check, X, Lock, Unlock, Download, Search,
   Clock, AlertCircle, RefreshCw, UserCheck, UserX, Sliders, AlertTriangle, CheckCheck
 } from 'lucide-react';
@@ -127,8 +127,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>('users');
   const [editUser, setEditUser]   = useState<any>(null);
   const [showForm, setShowForm]   = useState(false);
-  const [showPw, setShowPw]       = useState(false);
-  const [formData, setFormData]   = useState({ name: '', email: '', password: '', is_admin: false });
+  const [formData, setFormData]   = useState({ name: '', email: '', is_admin: false });
   const [permUser, setPermUser]   = useState<any>(null);
   const [filterUser,   setFilterUser]   = useState('');
   const [filterAktion, setFilterAktion] = useState('');
@@ -249,8 +248,8 @@ export default function AdminPage() {
   const logAktionen = useMemo(() => [...new Set((activityLog as any[]).map((l: any) => l.aktion).filter(Boolean))], [activityLog]);
 
   const resetForm = () => {
-    setFormData({ name: '', email: '', password: '', is_admin: false });
-    setEditUser(null); setShowForm(false); setShowPw(false);
+    setFormData({ name: '', email: '', is_admin: false });
+    setEditUser(null); setShowForm(false);
   };
 
   const logActivity = async (aktion: string, details: string) => {
@@ -259,17 +258,15 @@ export default function AdminPage() {
 
   const saveUser = async () => {
     if (!formData.name || !formData.email) { toast.error('Name und E-Mail erforderlich'); return; }
-    if (!editUser && !formData.password)   { toast.error('Passwort erforderlich'); return; }
     if (editUser) {
       const upd: any = { name: formData.name, email: formData.email, is_admin: formData.is_admin, updated_at: new Date().toISOString() };
-      if (formData.password) upd.password_hash = formData.password;
       const { error } = await supabase.from('app_users').update(upd).eq('id', editUser.id);
       if (error) { toast.error('Fehler beim Speichern'); return; }
       await logActivity('user_bearbeitet', `${formData.name} (${formData.email})`);
       toast.success('User aktualisiert');
     } else {
       const { data: neu, error } = await supabase.from('app_users')
-        .insert({ name: formData.name, email: formData.email, password_hash: formData.password, is_admin: formData.is_admin, is_active: true })
+        .insert({ name: formData.name, email: formData.email, is_admin: formData.is_admin, is_active: true })
         .select().single();
       if (error || !neu) { toast.error('Fehler beim Anlegen'); return; }
       const defPerms = BEREICHE.map(b => ({ user_id: neu.id, bereich: b.key, kann_sehen: true, kann_bearbeiten: false }));
@@ -483,13 +480,8 @@ export default function AdminPage() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
                   <div>
-                    <label style={S.label}>{editUser ? 'Neues Passwort (leer = unveraendert)' : 'Passwort *'}</label>
-                    <div style={{ position: 'relative' }}>
-                      <input style={{ ...S.input, paddingRight: 36 }} type={showPw ? 'text' : 'password'} value={formData.password} onChange={e => setFormData(f => ({ ...f, password: e.target.value }))} placeholder={editUser ? 'Leer lassen = unveraendert' : 'Passwort eingeben'} />
-                      <button type="button" onClick={() => setShowPw(!showPw)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}>
-                        {showPw ? <EyeOff size={14} /> : <Eye size={14} />}
-                      </button>
-                    </div>
+                    <label style={S.label}>Passwort</label>
+                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: '#64748b' }}>Wird nicht hier vergeben. Den Login mit derselben E-Mail in Supabase unter Authentication → Users anlegen oder ändern.</p>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 22 }}>
                     <Cb val={formData.is_admin} onClick={() => setFormData(f => ({ ...f, is_admin: !f.is_admin }))} />
@@ -530,7 +522,7 @@ export default function AdminPage() {
                     </div>
                     <div style={{ display: 'flex', gap: 5 }}>
                       <button onClick={() => setPermUser(permUser?.id === user.id ? null : user)} title="Berechtigungen" style={iconBtnStyle(permUser?.id === user.id ? 'active' : 'default') as any}><Shield size={13} /></button>
-                      <button onClick={() => { setEditUser(user); setFormData({ name: user.name, email: user.email, password: '', is_admin: user.is_admin }); setShowForm(true); setPermUser(null); }} title="Bearbeiten" style={iconBtnStyle() as any}><Edit2 size={13} /></button>
+                      <button onClick={() => { setEditUser(user); setFormData({ name: user.name, email: user.email, is_admin: user.is_admin }); setShowForm(true); setPermUser(null); }} title="Bearbeiten" style={iconBtnStyle() as any}><Edit2 size={13} /></button>
                       <button onClick={() => toggleActive(user)} title={user.is_active ? 'Sperren' : 'Entsperren'} style={iconBtnStyle(user.is_active ? 'warning' : 'success') as any}>{user.is_active ? <Lock size={13} /> : <Unlock size={13} />}</button>
                       {!user.is_admin && <button onClick={() => deleteUser(user)} title="Loeschen" style={iconBtnStyle('danger') as any}><Trash2 size={13} /></button>}
                     </div>
