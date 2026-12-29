@@ -299,72 +299,10 @@ export default function StundenAnfragenPage() {
     setVerbuchenError('');
 
     try {
-      if (a.typ === 'baustelle' && a.controlling_baustelle_id) {
-        // → bs_stundeneintraege
-        const { error: e1 } = await supabase.from('bs_stundeneintraege').insert({
-          baustelle_id: a.controlling_baustelle_id,
-          mitarbeiter_id: a.controlling_employee_id,
-          datum: a.datum,
-          stunden: a.stunden,
-          beschreibung: a.beschreibung || `App-Eintrag: ${a.mitarbeiter_name}`,
-        });
-        if (e1) throw new Error(e1.message);
-
-        // → bs_fotos (Vorher) - legacy field
-        if (a.foto_vorher) {
-          const { error: e2 } = await supabase.from('bs_fotos').insert({
-            baustelle_id: a.controlling_baustelle_id,
-            url: a.foto_vorher,
-            kategorie: 'vorher',
-            datum: a.datum,
-            hochgeladen_von: a.controlling_employee_id,
-            beschreibung: `Vorher – ${a.mitarbeiter_name}`,
-          });
-          if (e2) throw new Error(e2.message);
-        }
-
-        // → bs_fotos (Nachher) - legacy field
-        if (a.foto_nachher) {
-          const { error: e3 } = await supabase.from('bs_fotos').insert({
-            baustelle_id: a.controlling_baustelle_id,
-            url: a.foto_nachher,
-            kategorie: 'nachher',
-            datum: a.datum,
-            hochgeladen_von: a.controlling_employee_id,
-            beschreibung: `Nachher – ${a.mitarbeiter_name}`,
-          });
-          if (e3) throw new Error(e3.message);
-        }
-
-        // → bs_fotos (neues fotos[]-Array aus Handwerker-App)
-        const VALID_KAT = ['vorher','nachher','maengel','abnahme','fortschritt','sonstiges','fertig','beleg'];
-        if (a.fotos && a.fotos.length > 0) {
-          for (const foto of a.fotos) {
-            const kat = foto.label?.toLowerCase().trim() ?? 'sonstiges';
-            const kategorie = VALID_KAT.includes(kat) ? kat : 'sonstiges';
-            const { error: eFoto } = await supabase.from('bs_fotos').insert({
-              baustelle_id: a.controlling_baustelle_id,
-              url: foto.url,
-              kategorie,
-              datum: a.datum,
-              hochgeladen_von: a.controlling_employee_id,
-              beschreibung: `${foto.label} – ${a.mitarbeiter_name}`,
-            });
-            if (eFoto) throw new Error(eFoto.message);
-          }
-        }
-      } else {
-        // Alle übrigen Typen → interne_stunden, passt bei Tätigkeiten auch die Wochenplanung an
-        const prefix = a.typ === 'baustelle' ? 'Sonstiges' : TYP_CFG[a.typ]?.label ?? 'Sonstiges';
-        const { error: e4 } = await supabase.rpc('hw_verbuchen_intern', { p_id: a.id, p_taetigkeit: prefix });
-        if (e4) throw new Error(e4.message);
-      }
-
-      // Status in Handwerker-App auf verbucht setzen (interne Stunden: erledigt hw_verbuchen_intern)
-      if (a.typ === 'baustelle' && a.controlling_baustelle_id) await appFetch(`hw_zeiteintraege?id=eq.${a.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'verbucht', bearbeitet_am: new Date().toISOString() }),
-      });
+      // Stunden, Fotos, Wochenplanung und Status in einem Schritt; eine vorhandene Planung wird ersetzt
+      const taetigkeit = a.typ === 'baustelle' ? 'Sonstiges' : TYP_CFG[a.typ]?.label ?? 'Sonstiges';
+      const { error } = await supabase.rpc('hw_verbuchen', { p_id: a.id, p_taetigkeit: taetigkeit });
+      if (error) throw new Error(error.message);
 
       toast.success('Erfolgreich ins Controlling verbucht ✓');
       setVerbuchenAnfrage(null);

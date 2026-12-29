@@ -258,6 +258,10 @@ export default function WochenplanungPage() {
       } else if (ft) { toast.error(`${ft} ist ein Feiertag – kein Urlaub/Krank nötig`); return; }
       stunden = Number(wd === 5 ? (e?.soll_fr ?? 7) : (e?.soll_mo_do ?? 8));
     }
+    const schonDa = planBlocks.filter(b => b.mitarbeiter_id === maId && b.datum === datum
+      && (item.baustelle_id ? b.baustelle_id === item.baustelle_id : b.typ === item.typ));
+    if (schonDa.length && !window.confirm(`${bezeichnung}: An diesem Tag sind schon ${schonDa.reduce((s, b) => s + Number(b.stunden), 0)} h eingetragen. Trotzdem zusätzlich einplanen?`)) return;
+
     let internId: string | null = null;
     if (item.typ in TAETIGKEITEN) {
       const { data: ie, error: ieErr } = await supabase.from('interne_stunden').insert({
@@ -283,7 +287,7 @@ export default function WochenplanungPage() {
     }
     toast.success(abw ? `${item.label} eingetragen – auch im Kalender der MA-Auswertung` : `${item.label} eingeplant`);
     refetchBlocks();
-  }, [dragging, refetchBlocks, employees]);
+  }, [dragging, refetchBlocks, employees, planBlocks]);
 
   const updateStunden = useCallback(async (block: PlanBlock, newH: number) => {
     const h = roundH(Math.max(MIN_H, Math.min(MAX_H, newH)));

@@ -232,7 +232,7 @@ export default function MitarbeiterAuswertungPage() {
     },
   });
 
-  // DGUV-Stunden aus Wochenplanung (monatlich)
+  // DGUV-Stunden aus Wochenplanung (monatlich) – ohne verbuchte Blöcke, die zählen schon als interne Stunden
   const { data: dguvMonat = [] } = useQuery({
     queryKey: ['dguv-stunden-ma', year, month],
     queryFn: async () => {
@@ -242,7 +242,7 @@ export default function MitarbeiterAuswertungPage() {
       const { data } = await supabase
         .from('wochenplanung')
         .select('mitarbeiter_id, stunden, datum')
-        .eq('typ', 'dguv')
+        .eq('typ', 'dguv').is('intern_eintrag_id', null)
         .gte('datum', von2)
         .lte('datum', bis2);
       return data ?? [];
@@ -256,7 +256,7 @@ export default function MitarbeiterAuswertungPage() {
       const { data } = await supabase
         .from('wochenplanung')
         .select('mitarbeiter_id, stunden, datum')
-        .eq('typ', 'dguv');
+        .eq('typ', 'dguv').is('intern_eintrag_id', null);
       return (data ?? []).map((r: any) => ({
         mitarbeiter_id: r.mitarbeiter_id,
         stunden: Number(r.stunden ?? 0),
@@ -421,7 +421,7 @@ export default function MitarbeiterAuswertungPage() {
         ladeAlle((f, t) => supabase.from('ticket_worklogs').select('id,employee_id,stunden,leistungsdatum,tickets(a_nummer,beschreibung,raumnr)').gte('leistungsdatum', von).lte('leistungsdatum', bis).order('id').range(f, t)),
         ladeAlle((f, t) => supabase.from('bs_stundeneintraege').select('id,mitarbeiter_id,stunden,datum,beschreibung,baustellen(name)').gte('datum', von).lte('datum', bis).order('id').range(f, t)),
         ladeAlle((f, t) => supabase.from('interne_stunden').select('id,employee_id,stunden,datum,beschreibung').gte('datum', von).lte('datum', bis).order('id').range(f, t)),
-        ladeAlle((f, t) => supabase.from('wochenplanung').select('id,mitarbeiter_id,stunden,datum,bezeichnung').eq('typ', 'dguv').gte('datum', von).lte('datum', bis).order('id').range(f, t)),
+        ladeAlle((f, t) => supabase.from('wochenplanung').select('id,mitarbeiter_id,stunden,datum,bezeichnung').eq('typ', 'dguv').is('intern_eintrag_id', null).gte('datum', von).lte('datum', bis).order('id').range(f, t)),
         ladeAlle((f, t) => supabase.from('begehungen').select('*').gte('datum_von', von).lte('datum_von', bis).order('id').range(f, t)),
         ladeAlle((f, t) => supabase.from('mitarbeiter_abwesenheiten').select('id,employee_id,datum,typ').gte('datum', von).lte('datum', bis).order('id').range(f, t)),
       ]);
@@ -446,7 +446,7 @@ export default function MitarbeiterAuswertungPage() {
         ladeAlle((f, t) => supabase.from('ticket_worklogs').select('id,employee_id,stunden,leistungsdatum').gte('leistungsdatum', verlaufVon).lte('leistungsdatum', bis).order('id').range(f, t)),
         ladeAlle((f, t) => supabase.from('bs_stundeneintraege').select('id,mitarbeiter_id,stunden,datum').gte('datum', verlaufVon).lte('datum', bis).order('id').range(f, t)),
         ladeAlle((f, t) => supabase.from('interne_stunden').select('id,employee_id,stunden,datum').gte('datum', verlaufVon).lte('datum', bis).order('id').range(f, t)),
-        ladeAlle((f, t) => supabase.from('wochenplanung').select('id,mitarbeiter_id,stunden,datum').eq('typ', 'dguv').gte('datum', verlaufVon).lte('datum', bis).order('id').range(f, t)),
+        ladeAlle((f, t) => supabase.from('wochenplanung').select('id,mitarbeiter_id,stunden,datum').eq('typ', 'dguv').is('intern_eintrag_id', null).gte('datum', verlaufVon).lte('datum', bis).order('id').range(f, t)),
         ladeAlle((f, t) => supabase.from('begehungen').select('id,mitarbeiter,stunden,datum_von').gte('datum_von', verlaufVon).lte('datum_von', bis).order('id').range(f, t)),
       ]);
       const vMap = new Map<string, Record<Bereich, number>>();
