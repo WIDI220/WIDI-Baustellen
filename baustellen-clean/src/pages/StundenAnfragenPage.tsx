@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { ArrowLeft, CheckCircle, XCircle, Clock, HardHat, Ticket, Shield, Package, Phone, Droplets, Stethoscope, Lightbulb, Truck, ShowerHead, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, CheckCircle, XCircle, Clock, HardHat, Ticket, Shield, Package, Phone, Droplets, Stethoscope, Lightbulb, Truck, ShowerHead, DoorOpen, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
 
 // ── Handwerker-App Supabase (NUR für Anfragen lesen + Status schreiben) ──────
 const APP_URL = 'https://uclsqnpqvphdbeutzzuu.supabase.co';
@@ -43,7 +43,7 @@ interface Anfrage {
   mitarbeiter_name: string;
   controlling_baustelle_id: string | null;
   datum: string;
-  typ: 'baustelle' | 'ticket' | 'tickets' | 'dguv' | 'sonstiges' | 'rufbereitschaft' | 'osmose' | 'medizintechnik' | 'sibe' | 'containerrunde' | 'spuelungen_vertretung';
+  typ: 'baustelle' | 'ticket' | 'tickets' | 'dguv' | 'sonstiges' | 'rufbereitschaft' | 'osmose' | 'medizintechnik' | 'sibe' | 'containerrunde' | 'spuelungen_vertretung' | 'tuerpruefungen';
   beschreibung: string | null;
   stunden: number;
   material: string | null;
@@ -69,6 +69,7 @@ const TYP_CFG = {
   sibe:            { label: 'SiBe',            icon: Lightbulb,   color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
   containerrunde:  { label: 'Containerrunde',  icon: Truck,       color: '#0891b2', bg: 'rgba(8,145,178,0.1)'  },
   spuelungen_vertretung: { label: 'Spülungen Vertretung', icon: ShowerHead, color: '#10b981', bg: 'rgba(16,185,129,0.1)' },
+  tuerpruefungen:  { label: 'Türprüfungen',    icon: DoorOpen,    color: '#2563eb', bg: 'rgba(37,99,235,0.1)'  },
 };
 
 const STATUS_CFG = {
