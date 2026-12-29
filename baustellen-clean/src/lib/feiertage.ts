@@ -35,7 +35,6 @@ export function getNRWFeiertage(year: number): Record<string, string> {
   const feiertage: Record<string, string> = {
     // Feste Feiertage
     [`${year}-01-01`]: 'Neujahr',
-    [`${year}-01-06`]: 'Heilige Drei Könige',
     [`${year}-05-01`]: 'Tag der Arbeit',
     [`${year}-10-03`]: 'Tag der Deutschen Einheit',
     [`${year}-11-01`]: 'Allerheiligen',

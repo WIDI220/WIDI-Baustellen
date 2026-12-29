@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { teileBeschreibung } from '@/lib/interne-stunden-excel';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { ChevronLeft, ChevronRight, AlertTriangle, FileSpreadsheet, FileText } from 'lucide-react';
 import { downloadExcel } from '@/lib/monatsdaten';
@@ -130,7 +131,7 @@ export default function TagesansichtPage() {
       out.push({ id: `b${r.id}`, kuerzel: k(r.mitarbeiter_id), art: 'Baustelle', titel: (tagDaten.baustellen.get(r.baustelle_id) as any)?.name ?? '(Baustelle unbekannt)', detail: '', notiz: r.beschreibung ?? '', stunden: num(r.stunden) });
     }
     for (const r of tagDaten.it) {
-      out.push({ id: `i${r.id}`, kuerzel: k(r.employee_id), art: 'Intern', titel: 'Interne Stunden', detail: '', notiz: r.beschreibung ?? '', stunden: num(r.stunden) });
+      out.push({ id: `i${r.id}`, kuerzel: k(r.employee_id), art: 'Intern', titel: teileBeschreibung(r.beschreibung).kategorie, detail: '', notiz: teileBeschreibung(r.beschreibung).text, stunden: num(r.stunden) });
     }
     for (const r of tagDaten.pl) {
       const bsName = r.baustelle_id ? (tagDaten.baustellen.get(r.baustelle_id) as any)?.name : '';

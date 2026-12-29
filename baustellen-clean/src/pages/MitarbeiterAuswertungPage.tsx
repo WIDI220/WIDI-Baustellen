@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { getNRWFeiertage } from '@/lib/feiertage';
+import { teileBeschreibung } from '@/lib/interne-stunden-excel';
 import TagesansichtPage from '@/pages/TagesansichtPage';
 import {
   BarChart, Bar, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -428,7 +429,7 @@ export default function MitarbeiterAuswertungPage() {
       const buchungen: BuchungExport[] = [];
       (tk as any[]).forEach(w => { if (ids.has(w.employee_id)) buchungen.push({ datum: w.leistungsdatum, maId: w.employee_id, bereich: 'Tickets', stunden: Number(w.stunden ?? 0), bezug: w.tickets?.a_nummer ?? '', beschreibung: [w.tickets?.raumnr ? `Raum ${w.tickets.raumnr}` : '', w.tickets?.beschreibung ?? ''].filter(Boolean).join(' – ') }); });
       (bs as any[]).forEach(w => { if (ids.has(w.mitarbeiter_id)) buchungen.push({ datum: w.datum, maId: w.mitarbeiter_id, bereich: 'Baustellen', stunden: Number(w.stunden ?? 0), bezug: w.baustellen?.name ?? '', beschreibung: w.beschreibung ?? '' }); });
-      (intern as any[]).forEach(w => { if (ids.has(w.employee_id)) buchungen.push({ datum: w.datum, maId: w.employee_id, bereich: 'Intern', stunden: Number(w.stunden ?? 0), bezug: '', beschreibung: w.beschreibung ?? '' }); });
+      (intern as any[]).forEach(w => { if (ids.has(w.employee_id)) buchungen.push({ datum: w.datum, maId: w.employee_id, bereich: 'Intern', stunden: Number(w.stunden ?? 0), bezug: teileBeschreibung(w.beschreibung).kategorie, beschreibung: teileBeschreibung(w.beschreibung).text }); });
       (dguv as any[]).forEach(w => { if (ids.has(w.mitarbeiter_id)) buchungen.push({ datum: w.datum, maId: w.mitarbeiter_id, bereich: 'DGUV', stunden: Number(w.stunden ?? 0), bezug: 'Wochenplanung', beschreibung: w.bezeichnung ?? '' }); });
       (beg as any[]).forEach(b => {
         auswahl.filter(e => matchBegehung(b.mitarbeiter ?? '', e)).forEach(e => buchungen.push({

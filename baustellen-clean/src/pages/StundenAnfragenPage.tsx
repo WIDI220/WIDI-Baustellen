@@ -354,19 +354,14 @@ export default function StundenAnfragenPage() {
           }
         }
       } else {
-        // Alle übrigen Typen → interne_stunden
+        // Alle übrigen Typen → interne_stunden, passt bei Tätigkeiten auch die Wochenplanung an
         const prefix = a.typ === 'baustelle' ? 'Sonstiges' : TYP_CFG[a.typ]?.label ?? 'Sonstiges';
-        const { error: e4 } = await supabase.from('interne_stunden').insert({
-          employee_id: a.controlling_employee_id,
-          datum: a.datum,
-          stunden: a.stunden,
-          beschreibung: `${prefix} – ${a.beschreibung || a.mitarbeiter_name}`,
-        });
+        const { error: e4 } = await supabase.rpc('hw_verbuchen_intern', { p_id: a.id, p_taetigkeit: prefix });
         if (e4) throw new Error(e4.message);
       }
 
-      // Status in Handwerker-App auf verbucht setzen
-      await appFetch(`hw_zeiteintraege?id=eq.${a.id}`, {
+      // Status in Handwerker-App auf verbucht setzen (interne Stunden: erledigt hw_verbuchen_intern)
+      if (a.typ === 'baustelle' && a.controlling_baustelle_id) await appFetch(`hw_zeiteintraege?id=eq.${a.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: 'verbucht', bearbeitet_am: new Date().toISOString() }),
       });
