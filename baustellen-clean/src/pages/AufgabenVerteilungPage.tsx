@@ -29,10 +29,10 @@ export const iso = (d: Date) => d.toLocaleDateString('sv-SE');
 const alsDatum = (s: string) => new Date(s + 'T12:00');
 export const kurz = (s: string) => alsDatum(s).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', ...(s.slice(0, 4) !== String(new Date().getFullYear()) && { year: 'numeric' }) });
 const lang = (s: string) => alsDatum(s).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
-const arbeitstage = (ab: string, bis: string) => {
-  let n = 0;
-  for (const d = alsDatum(ab); iso(d) <= bis; d.setDate(d.getDate() + 1)) if (d.getDay() % 6 && !feiertageNRW(d.getFullYear())[iso(d)]) n++;
-  return n;
+const dauer = (ab: string, bis: string) => {
+  let n = 0, tage = 0;
+  for (const d = alsDatum(ab); iso(d) <= bis; d.setDate(d.getDate() + 1)) { tage++; if (d.getDay() % 6 && !feiertageNRW(d.getFullYear())[iso(d)]) n++; }
+  return `${tage} Tag${tage > 1 ? 'e' : ''}, davon ${n} von Montag bis Freitag ohne Feiertage`;
 };
 const uhrzeit = (s: string) => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
@@ -152,7 +152,7 @@ function NeueAufgabe({ mitarbeiter, onFertig }: { mitarbeiter: Mitarbeiter[]; on
       </div>
       {f.ab && f.faellig && (f.faellig < f.ab
         ? <p id="a-zeitraum" role="alert" style={{ margin: 0, fontSize: 14, color: '#b91c1c' }}>Das Ende ({lang(f.faellig)}) liegt vor dem Start. Stimmt das Jahr?</p>
-        : <p id="a-zeitraum" style={{ margin: 0, fontSize: 14, color: '#475569' }}>Läuft von {lang(f.ab)} bis {lang(f.faellig)}, das sind {arbeitstage(f.ab, f.faellig)} Arbeitstage.</p>)}
+        : <p id="a-zeitraum" style={{ margin: 0, fontSize: 14, color: '#475569' }}>Läuft von {lang(f.ab)} bis {lang(f.faellig)}: {dauer(f.ab, f.faellig)}.</p>)}
       <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
         <legend style={{ fontSize: 13, fontWeight: 600, color: '#475569', marginBottom: 6 }}>Mitarbeiter</legend>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
