@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus, Trash2, BellOff } from 'lucide-react';
 
 type Status = 'offen' | 'gesehen' | 'in_arbeit' | 'problem' | 'erledigt';
-interface Rueckmeldung { id: string; datum: string; status: Status; text: string | null; fotos: { url: string; label: string }[]; erstellt_am: string; }
+interface Rueckmeldung { id: string; datum: string; status: Status; text: string | null; fotos: { url: string; label: string }[]; erstellt_am: string; stunden: number | null; hw_zeiteintraege: { status: string; stunden: number } | null; }
 export interface Zuweisung { id: string; employee_id: string; status: Status; gesehen_am: string | null; erledigt_am: string | null; aufgaben_rueckmeldungen: Rueckmeldung[]; }
 export interface Aufgabe { id: string; titel: string; beschreibung: string | null; typ: string | null; ab_datum: string; faellig_am: string | null; erstellt_am: string; baustellen: { name: string } | null; aufgaben_zuweisungen: Zuweisung[]; }
 interface TagZeile { zuweisung_id: string; employee_id: string; abwesend: boolean; gemeldet: boolean; }
@@ -27,7 +27,13 @@ export const TYPEN: Record<string, string> = {
 };
 export const iso = (d: Date) => d.toLocaleDateString('sv-SE');
 const alsDatum = (s: string) => new Date(s + 'T12:00');
-export const kurz = (s: string) => alsDatum(s).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+export const kurz = (s: string) => alsDatum(s).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', ...(s.slice(0, 4) !== String(new Date().getFullYear()) && { year: 'numeric' }) });
+const lang = (s: string) => alsDatum(s).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+const arbeitstage = (ab: string, bis: string) => {
+  let n = 0;
+  for (const d = alsDatum(ab); iso(d) <= bis; d.setDate(d.getDate() + 1)) if (d.getDay() % 6 && !feiertageNRW(d.getFullYear())[iso(d)]) n++;
+  return n;
+};
 const uhrzeit = (s: string) => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
 const feld: React.CSSProperties = { width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, background: '#fff', color: '#0f172a', fontFamily: 'inherit' };
@@ -39,11 +45,20 @@ export function Marke({ label, farbe, bg }: { label: string; farbe: string; bg: 
   return <span style={{ fontSize: 12, fontWeight: 700, color: farbe, background: bg, padding: '3px 9px', borderRadius: 6, whiteSpace: 'nowrap' }}>{label}</span>;
 }
 
+export const std = (n: number) => `${Number(n).toLocaleString('de-DE')} h`;
+// Gemeldete Stunden zählen erst nach der Freigabe in den Stunden-Anfragen
+export const freigabe = (r: Rueckmeldung) => !r.hw_zeiteintraege ? 'Zeiteintrag gelöscht'
+  : ({ offen: 'Freigabe offen', genehmigt: 'genehmigt, noch nicht verbucht', verbucht: 'verbucht', abgelehnt: 'abgelehnt' } as Record<string, string>)[r.hw_zeiteintraege.status];
+
+// Abgelehnte Stunden zählen nicht mit
+export const summe = (z: Zuweisung) => z.aufgaben_rueckmeldungen.reduce((s, r) => s + (r.hw_zeiteintraege && r.hw_zeiteintraege.status !== 'abgelehnt' ? Number(r.stunden) : 0), 0);
+
 export function Meldung({ r, mitDatum }: { r: Rueckmeldung; mitDatum?: boolean }) {
   return (
     <div style={{ marginTop: 8, fontSize: 14, color: '#334155' }}>
       <span style={{ color: '#64748b', fontSize: 13 }}>{mitDatum && `${kurz(r.datum)}, `}{uhrzeit(r.erstellt_am)} Uhr · </span>
       <strong style={{ color: STATUS[r.status].farbe }}>{STATUS[r.status].label}</strong>
+      {r.stunden && <span> · <strong>{std(r.stunden)}</strong> ({freigabe(r)})</span>}
       {r.text && <p style={{ margin: '2px 0 0', whiteSpace: 'pre-wrap' }}>{r.text}</p>}
       {r.fotos.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
@@ -61,7 +76,7 @@ export const useAufgaben = () => useQuery({
   queryKey: ['aufgaben'], enabled: istAufgabenChef(), refetchInterval: 60000,
   queryFn: async () => {
     const { data, error } = await supabase.from('aufgaben')
-      .select('*, baustellen(name), aufgaben_zuweisungen(*, aufgaben_rueckmeldungen(*))').order('erstellt_am', { ascending: false });
+      .select('*, baustellen(name), aufgaben_zuweisungen(*, aufgaben_rueckmeldungen(*, hw_zeiteintraege(status, stunden)))').order('erstellt_am', { ascending: false });
     if (error) throw error;
     return data as Aufgabe[];
   },
@@ -82,6 +97,7 @@ function NeueAufgabe({ mitarbeiter, onFertig }: { mitarbeiter: Mitarbeiter[]; on
 
   const speichern = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (f.faellig && f.faellig < f.ab) { toast.error('Das Ende liegt vor dem Start'); return; }
     if (!gewaehlt.length) { toast.error('Bitte mindestens einen Mitarbeiter wählen'); return; }
     setSpeichert(true);
     const { error } = await supabase.rpc('aufgabe_anlegen', {
@@ -130,10 +146,13 @@ function NeueAufgabe({ mitarbeiter, onFertig }: { mitarbeiter: Mitarbeiter[]; on
           <input id="a-ab" type="date" required value={f.ab} onChange={e => setF({ ...f, ab: e.target.value })} style={feld} />
         </div>
         <div>
-          {Beschriftung({ fuer: 'a-bis', children: 'Fällig am (optional)' })}
-          <input id="a-bis" type="date" min={f.ab} value={f.faellig} onChange={e => setF({ ...f, faellig: e.target.value })} style={feld} />
+          {Beschriftung({ fuer: 'a-bis', children: 'Bis / fällig am (optional)' })}
+          <input id="a-bis" type="date" aria-describedby="a-zeitraum" value={f.faellig} onChange={e => setF({ ...f, faellig: e.target.value })} style={feld} />
         </div>
       </div>
+      {f.ab && f.faellig && (f.faellig < f.ab
+        ? <p id="a-zeitraum" role="alert" style={{ margin: 0, fontSize: 14, color: '#b91c1c' }}>Das Ende ({lang(f.faellig)}) liegt vor dem Start. Stimmt das Jahr?</p>
+        : <p id="a-zeitraum" style={{ margin: 0, fontSize: 14, color: '#475569' }}>Läuft von {lang(f.ab)} bis {lang(f.faellig)}, das sind {arbeitstage(f.ab, f.faellig)} Arbeitstage.</p>)}
       <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
         <legend style={{ fontSize: 13, fontWeight: 600, color: '#475569', marginBottom: 6 }}>Mitarbeiter</legend>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -292,7 +311,7 @@ export default function AufgabenVerteilungPage() {
                           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{a.titel}</h2>
                           <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
                             {[a.typ && TYPEN[a.typ], a.baustellen?.name, `ab ${kurz(a.ab_datum)}`].filter(Boolean).join(' · ')}
-                            {a.faellig_am && <span style={ueberfaellig ? { color: '#b91c1c', fontWeight: 600 } : undefined}> · {ueberfaellig ? 'überfällig seit' : 'fällig'} {kurz(a.faellig_am)}</span>}
+                            {a.faellig_am && <span style={ueberfaellig ? { color: '#b91c1c', fontWeight: 600 } : undefined}> · {ueberfaellig ? 'überfällig seit' : 'bis'} {kurz(a.faellig_am)}</span>}
                           </p>
                           {a.beschreibung && <p style={{ margin: '6px 0 0', fontSize: 14, whiteSpace: 'pre-wrap', color: '#334155' }}>{a.beschreibung}</p>}
                         </div>
@@ -301,7 +320,7 @@ export default function AufgabenVerteilungPage() {
                       {[...a.aufgaben_zuweisungen].sort((x, y) => name(x.employee_id).localeCompare(name(y.employee_id))).map(z => (
                         <div key={z.id} style={{ borderTop: '1px solid #e2e8f0', marginTop: 12, paddingTop: 12 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span style={{ fontSize: 14, fontWeight: 600 }}>{name(z.employee_id)}</span>
+                            <span style={{ fontSize: 14, fontWeight: 600 }}>{name(z.employee_id)}{summe(z) > 0 && <span style={{ fontWeight: 400, color: '#64748b' }}> · {std(summe(z))} gemeldet</span>}</span>
                             <Marke {...STATUS[z.status]} />
                           </div>
                           {[...z.aufgaben_rueckmeldungen].sort((p, q) => q.erstellt_am.localeCompare(p.erstellt_am)).map(r => <Meldung key={r.id} r={r} mitDatum />)}
