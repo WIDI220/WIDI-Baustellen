@@ -7,7 +7,8 @@ import { useNavigate } from 'react-router-dom';
 import { feiertageNRW } from '@/lib/zeiterfassung';
 import { TAETIGKEITEN, type Taetigkeit } from '@/lib/taetigkeiten';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { iso as datumISO, kurz, Marke, Meldung, STATUS, TYPEN, useAufgaben, type Aufgabe, type Zuweisung } from '@/pages/AufgabenVerteilungPage';
+import { iso as datumISO, kurz, Marke, Meldung, STATUS, std, summe, TYPEN, useAufgaben, type Aufgabe, type Zuweisung } from '@/pages/AufgabenVerteilungPage';
+import { aufgabeAmTag, type TagStand } from '@/lib/aufgabenTage';
 
 type Typ = 'baustelle' | 'extern' | 'tickets' | 'intern' | 'dguv' | 'begehung' | 'urlaub' | 'krank' | 'feiertag' | Taetigkeit;
 
@@ -32,6 +33,15 @@ interface PlanBlock {
   intern_eintrag_id?: string;
   interne_stunden?: { beschreibung: string | null } | null;
 }
+
+const TAG_STAND: Record<TagStand, { label: string; farbe: string; bg: string }> = {
+  geplant:      { label: 'geplant',            farbe: '#334155', bg: '#fff' },
+  in_arbeit:    { label: 'In Arbeit',          farbe: '#b45309', bg: '#fffbeb' },
+  problem:      { label: 'Problem',            farbe: '#b91c1c', bg: '#fef2f2' },
+  erledigt:     { label: 'Erledigt',           farbe: '#047857', bg: '#ecfdf5' },
+  ueberfaellig: { label: 'überfällig',         farbe: '#b91c1c', bg: '#fef2f2' },
+  ohne_meldung: { label: 'keine Rückmeldung',  farbe: '#64748b', bg: '#f1f5f9' },
+};
 
 const taetigkeiten = Object.entries(TAETIGKEITEN) as [Taetigkeit, { label: string; farbe: string }][];
 
@@ -223,9 +233,8 @@ export default function WochenplanungPage() {
   // Aufgaben nur zur Ansicht: Stunden zählen erst über die freigegebene Zeitbuchung
   const { data: aufgaben = [] } = useAufgaben();
   const [aufgabeOffen, setAufgabeOffen] = useState<{ a: Aufgabe; z: Zuweisung } | null>(null);
-  const planAufgaben = aufgaben.flatMap(a => a.aufgaben_zuweisungen.map(z => ({
-    a, z, datum: z.erledigt_am ? datumISO(new Date(z.erledigt_am)) : a.faellig_am ?? a.ab_datum,
-  })));
+  const zuweisungen = aufgaben.flatMap(a => a.aufgaben_zuweisungen.map(z => ({ a, z })))
+    .sort((x, y) => x.a.ab_datum.localeCompare(y.a.ab_datum) || x.a.erstellt_am.localeCompare(y.a.erstellt_am));
 
   // Pool
   const bs = baustellen as any[];
@@ -467,15 +476,23 @@ export default function WochenplanungPage() {
                               onUpdateStunden={h => updateStunden(block, h)}
                               cellW={COL_TAG} />
                           ))}
-                          {planAufgaben.filter(x => x.z.employee_id === ma.id && x.datum === iso).map(({ a, z }) => {
-                            const fertig = z.status === 'erledigt';
-                            const rot = z.status === 'problem' || (!fertig && !!a.faellig_am && a.faellig_am < today);
-                            const farbe = fertig ? '#047857' : rot ? '#b91c1c' : '#334155';
+                          {zuweisungen.filter(x => x.z.employee_id === ma.id).map(({ a, z }) => {
+                            const frei = d.getDay() % 6 === 0 || !!feiertage[iso] || cellBlocks.some(b => b.typ === 'urlaub' || b.typ === 'krank');
+                            const stand = aufgabeAmTag(a, z.erledigt_am && datumISO(new Date(z.erledigt_am)), z.aufgaben_rueckmeldungen, iso, today, frei);
+                            if (!stand) return null;
+                            const t = TAG_STAND[stand];
+                            const mitStunden = z.aufgaben_rueckmeldungen.filter(r => r.datum === iso && r.stunden && r.hw_zeiteintraege && r.hw_zeiteintraege.status !== 'abgelehnt');
+                            const h = mitStunden.reduce((s, r) => s + Number(r.stunden), 0);
+                            const offen = mitStunden.some(r => r.hw_zeiteintraege!.status !== 'verbucht');
+                            const zeile = h ? `${std(h)}, ${offen ? 'Freigabe offen' : 'verbucht'}` : t.label;
                             return (
-                              <button key={z.id} onClick={() => setAufgabeOffen({ a, z })} title={`Aufgabe: ${a.titel} (${STATUS[z.status].label})`}
-                                style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%', marginTop: 3, padding: '4px 6px', border: `1px dashed ${farbe}`, borderRadius: 6, background: fertig ? '#ecfdf5' : rot ? '#fef2f2' : '#fff', color: farbe, fontSize: 11, fontWeight: 600, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-                                {fertig ? <Check size={12} strokeWidth={3} style={{ flexShrink: 0 }} /> : <ClipboardList size={12} style={{ flexShrink: 0 }} />}
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.titel}</span>
+                              <button key={z.id} onClick={() => setAufgabeOffen({ a, z })} title={`Aufgabe: ${a.titel} (${t.label}${h ? `, ${zeile}` : ''})`}
+                                style={{ display: 'flex', alignItems: 'flex-start', gap: 4, width: '100%', marginTop: 3, padding: '4px 6px', border: `1px dashed ${t.farbe}`, borderRadius: 6, background: t.bg, color: t.farbe, fontSize: 11, fontWeight: 600, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                                {stand === 'erledigt' ? <Check size={12} strokeWidth={3} style={{ flexShrink: 0, marginTop: 2 }} /> : <ClipboardList size={12} style={{ flexShrink: 0, marginTop: 2 }} />}
+                                <span style={{ minWidth: 0 }}>
+                                  <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.titel}</span>
+                                  <span style={{ display: 'block', fontWeight: h ? 700 : 400 }}>{zeile}</span>
+                                </span>
                               </button>
                             );
                           })}
@@ -495,13 +512,13 @@ export default function WochenplanungPage() {
           <DialogContent className="max-w-lg">
             <DialogTitle>{a.titel}</DialogTitle>
             <p style={{ margin: '4px 0 10px', fontSize: 13, color: '#64748b' }}>
-              {[emps.find((e: any) => e.id === z.employee_id)?.name, a.typ && TYPEN[a.typ], a.baustellen?.name, a.faellig_am && `fällig ${kurz(a.faellig_am)}`].filter(Boolean).join(' · ')}
+              {[emps.find((e: any) => e.id === z.employee_id)?.name, a.typ && TYPEN[a.typ], a.baustellen?.name, `ab ${kurz(a.ab_datum)}`, a.faellig_am && `bis ${kurz(a.faellig_am)}`, summe(z) > 0 && `${std(summe(z))} gemeldet`].filter(Boolean).join(' · ')}
             </p>
             <div><Marke {...STATUS[z.status]} /></div>
             {a.beschreibung && <p style={{ margin: '10px 0 0', fontSize: 14, whiteSpace: 'pre-wrap', color: '#334155' }}>{a.beschreibung}</p>}
             <div>
               {z.aufgaben_rueckmeldungen.length === 0 && <p style={{ margin: '10px 0 0', fontSize: 14, color: '#64748b' }}>Noch keine Rückmeldung.</p>}
-              {[...z.aufgaben_rueckmeldungen].sort((p, q) => q.erstellt_am.localeCompare(p.erstellt_am)).map(r => <Meldung key={r.id} r={r} mitDatum />)}
+              {[...z.aufgaben_rueckmeldungen].sort((p, q) => q.datum.localeCompare(p.datum) || q.erstellt_am.localeCompare(p.erstellt_am)).map(r => <Meldung key={r.id} r={r} mitDatum />)}
             </div>
             <button autoFocus onClick={() => setAufgabeOffen(null)} style={{ marginTop: 20, padding: '9px 16px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8, fontSize: 14, fontWeight: 600, color: '#334155', cursor: 'pointer' }}>Schließen</button>
           </DialogContent>
