@@ -477,8 +477,9 @@ export default function WochenplanungPage() {
                               cellW={COL_TAG} />
                           ))}
                           {zuweisungen.filter(x => x.z.employee_id === ma.id).map(({ a, z }) => {
-                            const frei = d.getDay() % 6 === 0 || !!feiertage[iso] || cellBlocks.some(b => b.typ === 'urlaub' || b.typ === 'krank');
-                            const stand = aufgabeAmTag(a, z.erledigt_am && datumISO(new Date(z.erledigt_am)), z.aufgaben_rueckmeldungen, iso, today, frei);
+                            const abwesend = cellBlocks.some(b => b.typ === 'urlaub' || b.typ === 'krank');
+                            const freiwillig = d.getDay() % 6 === 0 || !!feiertage[iso];
+                            const stand = aufgabeAmTag(a, z.erledigt_am && datumISO(new Date(z.erledigt_am)), z.aufgaben_rueckmeldungen, iso, today, abwesend, freiwillig);
                             if (!stand) return null;
                             const t = TAG_STAND[stand];
                             const mitStunden = z.aufgaben_rueckmeldungen.filter(r => r.datum === iso && r.stunden && r.hw_zeiteintraege && r.hw_zeiteintraege.status !== 'abgelehnt');
