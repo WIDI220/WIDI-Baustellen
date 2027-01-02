@@ -2,7 +2,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { getLocalSession, clearLocalSession } from '@/pages/AuthPage';
 import { Shield, BarChart2, Calendar, LogOut, Home, RefreshCw, CheckCircle, Upload } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { leseDguvListe } from '@/lib/dguvListe';
 
 const ACCENT = '#f59e0b';
 const ACCENT_LIGHT = 'rgba(245,158,11,0.15)';
@@ -12,36 +15,8 @@ const NAV = [
   { to: '/dguv/auswertung',  icon: BarChart2, label: 'Messauswertung' },
 ];
 
-function parseCSV(text: string): Record<string, string>[] {
-  const lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l => l.trim());
-  if (lines.length < 2) return [];
-  const sep = lines[0].includes(';') ? ';' : ',';
-  const rawHeaders = lines[0].split(sep).map(h => h.trim().replace(/^"|"$/g,''));
-  const norm = (s: string) => s.toLowerCase().replace(/[äÄ]/g,'ae').replace(/[öÖ]/g,'oe').replace(/[üÜ]/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]/g,'');
-  const headerMap: Record<string,string> = {};
-  rawHeaders.forEach(h => { headerMap[norm(h)] = h; });
-  return lines.slice(1).map(line => {
-    const vals = line.split(sep).map(v => v.trim().replace(/^"|"$/g,''));
-    const row: Record<string,string> = {};
-    rawHeaders.forEach((h,i) => { row[h] = vals[i] ?? ''; });
-    const aliases: Record<string,string[]> = {
-      'GEBÄUDE': ['GEB?UDE','GEBAEUDE'], 'NÄCHSTE PRÜFUNG': ['N?CHSTE PR?FUNG','NACHSTE PRUFUNG'],
-      'LETZTE PRÜFUNG': ['LETZTE PR?FUNG','LETZTE PRUFUNG'], 'LETZTER PRÜFER': ['LETZTER PR?FER'],
-    };
-    for (const [correct, variants] of Object.entries(aliases)) {
-      if (!row[correct]) {
-        for (const v of variants) { if (row[v] !== undefined) { row[correct] = row[v]; break; } }
-        if (!row[correct]) {
-          const nc = norm(correct);
-          for (const key of Object.keys(row)) { if (norm(key) === nc) { row[correct] = row[key]; break; } }
-        }
-      }
-    }
-    return row;
-  }).filter(r => r['ID']);
-}
-
 function SidebarGesamtliste() {
+  const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<'idle'|'loading'|'done'|'error'>('idle');
   const [count, setCount] = useState(0);
@@ -56,33 +31,20 @@ function SidebarGesamtliste() {
   async function handleFile(file: File) {
     setStatus('loading'); setCount(0);
     try {
-      const text = await new Promise<string>((res, rej) => {
-        const r = new FileReader();
-        r.onload = e => res(e.target?.result as string ?? '');
-        r.onerror = rej;
-        r.readAsText(file, 'ISO-8859-1');
-      });
-      const rows = parseCSV(text);
-      let imp = 0;
-      const parseD = (v: string) => {
-        if (!v) return null;
-        const m = v.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
-        if (m) { const y = m[3].length===2?`20${m[3]}`:m[3]; return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; }
-        return null;
-      };
-      for (let i = 0; i < rows.length; i += 200) {
-        const batch = rows.slice(i, i+200).map(r => ({
-          id: r['ID']?.trim(), bezeichnung: r['BEZEICHNUNG']||null,
-          letzte_pruefung: parseD(r['LETZTE PRÜFUNG']), letzter_pruefer: r['LETZTER PRÜFER']||null,
-          naechste_pruefung: parseD(r['NÄCHSTE PRÜFUNG']), abteilung: r['ABTEILUNG']||null,
-          gebaeude: r['GEBÄUDE']||null, ebene: r['EBENE']||null,
-          liegenschaft: r['LIEGENSCHAFT']||null, aktiv: true,
-        })).filter(r => r.id);
-        await supabase.from('dguv_geraete').upsert(batch, { onConflict: 'id' });
-        imp += batch.length; setCount(imp);
+      const rows = leseDguvListe(await file.arrayBuffer(), file.name);
+      if (rows.length === 0) throw new Error('Keine Prüfungen in der Datei gefunden.');
+      for (let i = 0; i < rows.length; i += 500) {
+        const { error } = await supabase.from('dguv_geraete').upsert(rows.slice(i, i + 500), { onConflict: 'id' });
+        if (error) throw error;
+        setCount(Math.min(i + 500, rows.length));
       }
+      await qc.invalidateQueries({ queryKey: ['dguv-roadmap'] });
+      toast.success(`${rows.length.toLocaleString('de-DE')} Geräte aus „${file.name}“ in die Roadmap übernommen`);
       setStatus('done');
-    } catch { setStatus('error'); }
+    } catch (e: any) {
+      toast.error('Liste nicht übernommen: ' + e.message);
+      setStatus('error');
+    }
   }
 
   return (
@@ -96,7 +58,7 @@ function SidebarGesamtliste() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <CheckCircle size={12} style={{ color: '#10b981', flexShrink: 0 }} />
           <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)', flex: 1 }}>{total.toLocaleString('de-DE')} Geräte</span>
-          <button onClick={() => fileRef.current?.click()} style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>↻</button>
+          <button onClick={() => fileRef.current?.click()} title="Monatsliste (Excel oder CSV) in die Roadmap einlesen" style={{ fontSize: 10, fontWeight: 600, color: '#fff', background: 'rgba(255,255,255,0.12)', border: 'none', borderRadius: 6, cursor: 'pointer', padding: '4px 8px' }}>Liste einlesen</button>
         </div>
       ) : (
         <button onClick={() => fileRef.current?.click()} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, padding: 0 }}>
@@ -104,7 +66,7 @@ function SidebarGesamtliste() {
           <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', textAlign: 'left' }}>Gesamtliste hochladen</span>
         </button>
       )}
-      <input ref={fileRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value=''; }} />
+      <input ref={fileRef} type="file" accept=".xlsx,.xlsm,.csv" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value=''; }} />
     </div>
   );
 }

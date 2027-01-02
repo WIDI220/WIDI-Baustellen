@@ -8,53 +8,48 @@ const MONAT_KURZ  = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt
 
 // IST-Farben — warm/bunt
 const IST_COLORS: Record<string,{rgb:string;acc:string;glow:string}> = {
-  '2026-01':{rgb:'245,158,11', acc:'#f59e0b',glow:'rgba(245,158,11,.55)'},
-  '2026-02':{rgb:'16,185,129', acc:'#10b981',glow:'rgba(16,185,129,.55)'},
-  '2026-03':{rgb:'52,211,153', acc:'#34d399',glow:'rgba(52,211,153,.55)'},
-  '2026-04':{rgb:'56,189,248', acc:'#38bdf8',glow:'rgba(56,189,248,.55)'},
-  '2026-05':{rgb:'59,130,246', acc:'#3b82f6',glow:'rgba(59,130,246,.55)'},
-  '2026-06':{rgb:'99,102,241', acc:'#6366f1',glow:'rgba(99,102,241,.55)'},
-  '2026-07':{rgb:'139,92,246', acc:'#8b5cf6',glow:'rgba(139,92,246,.55)'},
-  '2026-08':{rgb:'239,68,68',  acc:'#ef4444',glow:'rgba(239,68,68,.65)'},
-  '2026-09':{rgb:'236,72,153', acc:'#ec4899',glow:'rgba(236,72,153,.55)'},
-  '2026-10':{rgb:'251,146,60', acc:'#fb923c',glow:'rgba(251,146,60,.55)'},
-  '2026-11':{rgb:'163,230,53', acc:'#a3e635',glow:'rgba(163,230,53,.55)'},
-  '2026-12':{rgb:'45,212,191', acc:'#2dd4bf',glow:'rgba(45,212,191,.55)'},
+  '01':{rgb:'245,158,11', acc:'#f59e0b',glow:'rgba(245,158,11,.55)'},
+  '02':{rgb:'16,185,129', acc:'#10b981',glow:'rgba(16,185,129,.55)'},
+  '03':{rgb:'52,211,153', acc:'#34d399',glow:'rgba(52,211,153,.55)'},
+  '04':{rgb:'56,189,248', acc:'#38bdf8',glow:'rgba(56,189,248,.55)'},
+  '05':{rgb:'59,130,246', acc:'#3b82f6',glow:'rgba(59,130,246,.55)'},
+  '06':{rgb:'99,102,241', acc:'#6366f1',glow:'rgba(99,102,241,.55)'},
+  '07':{rgb:'139,92,246', acc:'#8b5cf6',glow:'rgba(139,92,246,.55)'},
+  '08':{rgb:'239,68,68',  acc:'#ef4444',glow:'rgba(239,68,68,.65)'},
+  '09':{rgb:'236,72,153', acc:'#ec4899',glow:'rgba(236,72,153,.55)'},
+  '10':{rgb:'251,146,60', acc:'#fb923c',glow:'rgba(251,146,60,.55)'},
+  '11':{rgb:'163,230,53', acc:'#a3e635',glow:'rgba(163,230,53,.55)'},
+  '12':{rgb:'45,212,191', acc:'#2dd4bf',glow:'rgba(45,212,191,.55)'},
 };
 
 // OPTIMAL-Farben — kühles Grün-Teal Design
 const OPT_COLORS: Record<string,{rgb:string;acc:string;glow:string}> = {
-  '2026-01':{rgb:'20,184,166', acc:'#14b8a6',glow:'rgba(20,184,166,.55)'},
-  '2026-02':{rgb:'16,185,129', acc:'#10b981',glow:'rgba(16,185,129,.55)'},
-  '2026-03':{rgb:'34,197,94',  acc:'#22c55e',glow:'rgba(34,197,94,.55)'},
-  '2026-04':{rgb:'16,185,129', acc:'#10b981',glow:'rgba(16,185,129,.55)'},
-  '2026-05':{rgb:'20,184,166', acc:'#14b8a6',glow:'rgba(20,184,166,.55)'},
-  '2026-06':{rgb:'6,182,212',  acc:'#06b6d4',glow:'rgba(6,182,212,.55)'},
-  '2026-07':{rgb:'14,165,233', acc:'#0ea5e9',glow:'rgba(14,165,233,.55)'},
-  '2026-08':{rgb:'34,197,94',  acc:'#22c55e',glow:'rgba(34,197,94,.55)'},
-  '2026-09':{rgb:'20,184,166', acc:'#14b8a6',glow:'rgba(20,184,166,.55)'},
-  '2026-10':{rgb:'16,185,129', acc:'#10b981',glow:'rgba(16,185,129,.55)'},
-  '2026-11':{rgb:'34,197,94',  acc:'#22c55e',glow:'rgba(34,197,94,.55)'},
-  '2026-12':{rgb:'6,182,212',  acc:'#06b6d4',glow:'rgba(6,182,212,.55)'},
+  '01':{rgb:'20,184,166', acc:'#14b8a6',glow:'rgba(20,184,166,.55)'},
+  '02':{rgb:'16,185,129', acc:'#10b981',glow:'rgba(16,185,129,.55)'},
+  '03':{rgb:'34,197,94',  acc:'#22c55e',glow:'rgba(34,197,94,.55)'},
+  '04':{rgb:'16,185,129', acc:'#10b981',glow:'rgba(16,185,129,.55)'},
+  '05':{rgb:'20,184,166', acc:'#14b8a6',glow:'rgba(20,184,166,.55)'},
+  '06':{rgb:'6,182,212',  acc:'#06b6d4',glow:'rgba(6,182,212,.55)'},
+  '07':{rgb:'14,165,233', acc:'#0ea5e9',glow:'rgba(14,165,233,.55)'},
+  '08':{rgb:'34,197,94',  acc:'#22c55e',glow:'rgba(34,197,94,.55)'},
+  '09':{rgb:'20,184,166', acc:'#14b8a6',glow:'rgba(20,184,166,.55)'},
+  '10':{rgb:'16,185,129', acc:'#10b981',glow:'rgba(16,185,129,.55)'},
+  '11':{rgb:'34,197,94',  acc:'#22c55e',glow:'rgba(34,197,94,.55)'},
+  '12':{rgb:'6,182,212',  acc:'#06b6d4',glow:'rgba(6,182,212,.55)'},
 };
 
 function getColor(key: string, optimal: boolean) {
   const map = optimal ? OPT_COLORS : IST_COLORS;
-  return map[key] ?? {rgb:'148,163,184',acc:'#94a3b8',glow:'rgba(148,163,184,.4)'};
+  return map[key.slice(5)] ?? {rgb:'148,163,184',acc:'#94a3b8',glow:'rgba(148,163,184,.4)'};
 }
 
-// Optimale Verteilung — ALLE Geräte gleichmäßig auf 12 Monate
+// Optimale Verteilung — alle Geräte gleichmäßig auf die Monate mit Daten
 function calcOptimal(raw: Map<string, number>): Map<string, number> {
-  const keys = Array.from(raw.keys()).filter(k => k.startsWith('2026')).sort();
-  const gesamt = Array.from(raw.values()).filter((_, i) => keys[i]?.startsWith('2026')).reduce((s,v) => s+v, 0);
-  const totalAll = Array.from(raw.entries())
-    .filter(([k]) => k.startsWith('2026'))
-    .reduce((s,[,v]) => s+v, 0);
-  const basis = Math.floor(totalAll / 12);
-  const rest = totalAll % 12;
-  const opt = new Map<string, number>();
-  keys.forEach((k, i) => opt.set(k, basis + (i < rest ? 1 : 0)));
-  return opt;
+  const keys = Array.from(raw.keys()).sort();
+  const total = Array.from(raw.values()).reduce((s,v) => s+v, 0);
+  const basis = Math.floor(total / keys.length);
+  const rest = total % keys.length;
+  return new Map(keys.map((k, i) => [k, basis + (i < rest ? 1 : 0)]));
 }
 
 // Begründung pro Monat berechnen
@@ -95,7 +90,7 @@ function CardEl({ m, optimal, active }: { m: MonatData; optimal: boolean; active
           </div>
         )}
         <p style={{ fontSize:active?50:38, fontWeight:900, color:'#fff', letterSpacing:'-.06em', margin:0, lineHeight:1, textShadow:`0 0 ${active?55:25}px rgba(${rgb},.85)` }}>{m.short}</p>
-        <p style={{ fontSize:11, color:'rgba(255,255,255,.3)', letterSpacing:'.1em', textTransform:'uppercase', margin:0 }}>2026</p>
+        <p style={{ fontSize:11, color:'rgba(255,255,255,.3)', letterSpacing:'.1em', textTransform:'uppercase', margin:0 }}>{m.key.slice(0,4)}</p>
         <div style={{ width:32, height:1, background:'rgba(255,255,255,.1)', margin:'3px 0' }} />
         <p style={{ fontSize:active?30:21, fontWeight:900, color:acc, letterSpacing:'-.04em', margin:0, textShadow:`0 0 18px ${glow}` }}>
           {cnt >= 1000 ? (cnt/1000).toFixed(1)+'k' : cnt}
@@ -116,41 +111,31 @@ export default function DGUVRoadmap() {
   const [optimal, setOptimal] = useState(false);
   const burstRef = useRef<HTMLDivElement>(null);
 
-  const { data: raw = [], isLoading } = useQuery({
-    queryKey: ['dguv-roadmap-all'],
+  const { data: raw = [], isLoading, error } = useQuery({
+    queryKey: ['dguv-roadmap'],
     queryFn: async () => {
-      const all: any[] = [];
-      let from = 0;
-      while (true) {
-        const { data } = await supabase.from('dguv_geraete')
-          .select('naechste_pruefung,gebaeude,ebene,abteilung')
-          .range(from, from+999);
-        if (!data || data.length === 0) break;
-        all.push(...data);
-        if (data.length < 1000) break;
-        from += 1000;
-      }
-      return all;
+      const { data, error } = await supabase.rpc('dguv_roadmap_daten');
+      if (error) throw error;
+      return data as { monat: string; gebaeude: string; ebene: string; anzahl: number }[];
     },
     staleTime: 5 * 60 * 1000,
   });
 
-  const { monate, istMap } = useMemo(() => {
+  const jahre = useMemo(() => Array.from(new Set(raw.map(r => r.monat.slice(0,4)))).sort(), [raw]);
+  const [jahrWahl, setJahrWahl] = useState(String(new Date().getFullYear()));
+  const jahr = jahre.includes(jahrWahl) ? jahrWahl : jahre[jahre.length-1] ?? jahrWahl;
+
+  const { monate, fehlend } = useMemo(() => {
     const m: Record<string,{count:number;standorte:Record<string,number>;etagen:Record<string,number>}> = {};
-    raw.forEach((r: any) => {
-      const np = r.naechste_pruefung;
-      if (!np || !np.startsWith('2026')) return;
-      const key = np.slice(0,7);
+    raw.forEach(r => {
+      if (!r.monat.startsWith(jahr)) return;
+      const key = r.monat;
       if (!m[key]) m[key] = {count:0,standorte:{},etagen:{}};
-      m[key].count++;
-      const g = r.gebaeude || 'Unbekannt';
-      m[key].standorte[g] = (m[key].standorte[g]||0)+1;
-      const ebene = r.ebene||''; const abt = r.abteilung||'';
+      m[key].count += r.anzahl;
+      const g = r.gebaeude;
+      m[key].standorte[g] = (m[key].standorte[g]||0)+r.anzahl;
       const gs = g.replace('KH ','').replace('Senioren ','Sen.').replace('Reha-Klinik ','Reha ').slice(0,12);
-      let ek = '';
-      if (ebene && ebene!=='nan') { ek=`${gs}·${ebene}`; }
-      else { const mt = abt.match(/^[A-Z]{2}\.(\d+)\./); if(mt){const n=parseInt(mt[1]);ek=`${gs}·${n===0?'EG':n<10?n+'.OG':(n-10)+'.UG'}`;} }
-      if (ek) m[key].etagen[ek]=(m[key].etagen[ek]||0)+1;
+      if (r.ebene) { const ek = `${gs}·${r.ebene}`; m[key].etagen[ek] = (m[key].etagen[ek]||0)+r.anzahl; }
     });
 
     const istMap = new Map<string,number>(Object.entries(m).map(([k,v])=>[k,v.count]));
@@ -161,7 +146,7 @@ export default function DGUVRoadmap() {
       .map(([key, val]) => {
         const mo = parseInt(key.split('-')[1]) - 1;
         return {
-          key, label:`${MONAT_NAMEN[mo]} 2026`, short:MONAT_KURZ[mo],
+          key, label:`${MONAT_NAMEN[mo]} ${jahr}`, short:MONAT_KURZ[mo],
           istCount: val.count,
           optCount: optMap.get(key) ?? val.count,
           standorte: Object.entries(val.standorte).sort(([,a],[,b])=>b-a).slice(0,6) as [string,number][],
@@ -170,8 +155,10 @@ export default function DGUVRoadmap() {
           verschoben: (optMap.get(key) ?? val.count) - val.count,
         };
       });
-    return { monate: result, istMap };
-  }, [raw]);
+    return { monate: result, fehlend: MONAT_NAMEN.filter((_, i) => !m[`${jahr}-${String(i+1).padStart(2,'0')}`]) };
+  }, [raw, jahr]);
+  const gesamt = monate.reduce((s,m) => s+m.istCount, 0);
+  const spitze = monate.reduce<MonatData | undefined>((a,m) => !a || m.istCount > a.istCount ? m : a, undefined);
 
   function spawnBurst(color: string) {
     const el = burstRef.current; if (!el) return;
@@ -193,6 +180,10 @@ export default function DGUVRoadmap() {
     setCurrent(nxt); setAnimKey(k=>k+1); setDetailTab('Standorte');
   }
 
+  function wechsleJahr(j: string) {
+    setJahrWahl(j); setCurrent(0); setAnimKey(k=>k+1); setDetailTab('Standorte');
+  }
+
   function toggleOptimal() {
     const newOpt = !optimal;
     setOptimal(newOpt);
@@ -210,7 +201,7 @@ export default function DGUVRoadmap() {
 
   if (monate.length === 0) return (
     <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:300, color:'rgba(255,255,255,.3)', fontSize:14 }}>
-      Gesamtliste in der Sidebar hochladen
+      {error ? 'Roadmap konnte nicht geladen werden: ' + (error as Error).message : 'Liste in der Sidebar einlesen'}
     </div>
   );
 
@@ -244,17 +235,26 @@ export default function DGUVRoadmap() {
         <div>
           <h1 style={{ fontSize:26, fontWeight:900, color:'#fff', margin:0, letterSpacing:'-.04em', transition:'all .3s' }}>
             {optimal
-              ? <>Optimale <span style={{color:'#10b981'}}>Roadmap</span> 2026</>
-              : <>Prüf<span style={{color:'#f59e0b'}}>roadmap</span> 2026</>
+              ? <>Optimale <span style={{color:'#10b981'}}>Roadmap</span> {jahr}</>
+              : <>Prüf<span style={{color:'#f59e0b'}}>roadmap</span> {jahr}</>
             }
           </h1>
           <p style={{ fontSize:12, color:'rgba(255,255,255,.3)', margin:'3px 0 0' }}>
-            {raw.filter((r:any)=>r.naechste_pruefung?.startsWith('2026')).length.toLocaleString('de-DE')} Geräte · {monate.length} Monate
-            {optimal && <span style={{color:'#10b981',marginLeft:8}}>· max. 2.000 pro Monat</span>}
+            {gesamt.toLocaleString('de-DE')} Geräte · {monate.length} Monate
+            {optimal && <span style={{color:'#10b981',marginLeft:8}}>· Ø {active.optCount.toLocaleString('de-DE')} pro Monat</span>}
+            {fehlend.length > 0 && <span style={{color:'#fbbf24',marginLeft:8}}>· Daten fehlen noch: {fehlend.join(', ')}</span>}
           </p>
         </div>
 
         <div style={{ display:'flex', gap:10, alignItems:'center' }}>
+          {/* Jahr */}
+          <div style={{ display:'flex', background:'rgba(255,255,255,.08)', borderRadius:14, padding:4, gap:4 }}>
+            {jahre.map(j => (
+              <button key={j} onClick={() => wechsleJahr(j)} aria-pressed={j===jahr}
+                style={{ padding:'8px 14px', borderRadius:10, border:'none', cursor:'pointer', fontSize:12, fontWeight:700, background: j===jahr ? 'rgba(255,255,255,.9)' : 'transparent', color: j===jahr ? '#0f172a' : 'rgba(255,255,255,.4)' }}>{j}</button>
+            ))}
+          </div>
+
           {/* IST / OPTIMAL Toggle */}
           <div style={{ display:'flex', background:'rgba(255,255,255,.08)', borderRadius:14, padding:4, gap:4 }}>
             <button onClick={() => { if(optimal) toggleOptimal(); }}
@@ -275,9 +275,9 @@ export default function DGUVRoadmap() {
 
           <div style={{ background:'rgba(255,255,255,.05)', border:'1px solid rgba(255,255,255,.08)', borderRadius:12, padding:'8px 16px', textAlign:'center' }}>
             <p style={{ fontSize:16, fontWeight:900, color:headerAccent, margin:0, letterSpacing:'-.03em', transition:'color .3s' }}>
-              {raw.filter((r:any)=>r.naechste_pruefung?.startsWith('2026')).length.toLocaleString('de-DE')}
+              {gesamt.toLocaleString('de-DE')}
             </p>
-            <p style={{ fontSize:10, color:'rgba(255,255,255,.22)', margin:'1px 0 0', textTransform:'uppercase', letterSpacing:'.06em' }}>Geräte 2026</p>
+            <p style={{ fontSize:10, color:'rgba(255,255,255,.22)', margin:'1px 0 0', textTransform:'uppercase', letterSpacing:'.06em' }}>Geräte {jahr}</p>
           </div>
         </div>
       </div>
@@ -288,7 +288,7 @@ export default function DGUVRoadmap() {
           <Zap size={16} style={{ color:'#10b981', flexShrink:0 }} />
           <div>
             <p style={{ fontSize:13, fontWeight:700, color:'#10b981', margin:0 }}>Optimale Laufroutenplanung aktiv</p>
-            <p style={{ fontSize:11, color:'rgba(16,185,129,.7)', margin:'2px 0 0' }}>Überschuss aus August ({(istMap.get('2026-08')||0).toLocaleString('de-DE')}) wird automatisch auf benachbarte Monate verteilt — max. 2.000 Geräte pro Monat</p>
+            <p style={{ fontSize:11, color:'rgba(16,185,129,.7)', margin:'2px 0 0' }}>Überschuss aus {spitze?.label} ({spitze?.istCount.toLocaleString('de-DE')}) wird gleichmäßig auf die Monate mit Daten verteilt</p>
           </div>
         </div>
       )}
@@ -409,7 +409,7 @@ export default function DGUVRoadmap() {
         <div style={{ background:'rgba(255,255,255,.04)', border:'1px solid rgba(255,255,255,.08)', borderRadius:16, padding:'14px 20px', display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:16 }}>
           {[
             { label:'Gesamt Geräte', val: monate.reduce((s,m)=>s+m.istCount,0).toLocaleString('de-DE'), color:'rgba(255,255,255,.5)' },
-            { label:'Ø pro Monat (SOLL)', val: Math.round(monate.reduce((s,m)=>s+m.istCount,0)/12).toLocaleString('de-DE'), color:'#10b981' },
+            { label:'Ø pro Monat (SOLL)', val: Math.round(gesamt/monate.length).toLocaleString('de-DE'), color:'#10b981' },
             { label:'Monate reduziert', val: monate.filter(m=>m.optCount < m.istCount).length.toString(), color:'#f87171' },
             { label:'Monate aufgestockt', val: monate.filter(m=>m.optCount > m.istCount).length.toString(), color:'#34d399' },
           ].map((s,i)=>(
